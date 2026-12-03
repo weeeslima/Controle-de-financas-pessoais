@@ -2404,8 +2404,33 @@
                   </li>
                 </sc-for>
               </ul>
-              <sc-if value="{{ histCanMore }}" hint-placeholder-val="{{ false }}">
-                <button onClick="{{ histToggleMore }}" class="w-full h-11 border-t border-black/5 text-[12.5px] font-semibold text-brand-600">{{ histMoreLabel }}</button>
+              <sc-if value="{{ histCanOld }}" hint-placeholder-val="{{ false }}">
+                <button onClick="{{ histToggleOld }}" class="w-full h-11 border-t border-black/5 text-[12.5px] font-semibold text-brand-600">{{ histOldLabel }}</button>
+              </sc-if>
+              <sc-if value="{{ histHasFut }}" hint-placeholder-val="{{ false }}">
+                <button onClick="{{ histToggleFut }}" class="w-full min-h-11 py-2 px-4 border-t border-black/5 text-[12.5px] font-semibold text-slate-500 flex items-center justify-center gap-2"><i class="fa-solid fa-calendar-days text-[11px]"></i>{{ histFutLabel }}</button>
+              </sc-if>
+              <sc-if value="{{ histFutOpen }}" hint-placeholder-val="{{ false }}">
+                <div class="px-5 pt-3 pb-1 text-[10.5px] uppercase tracking-[0.12em] text-slate-400 font-semibold border-t border-black/5 bg-slate-50">Próximas faturas · do mais próximo para o mais distante</div>
+                <ul class="divide-y divide-black/5 bg-slate-50/50">
+                  <sc-for list="{{ histFutRows }}" as="h" hint-placeholder-count="3">
+                  <li>
+                      <button onClick="{{ h.open }}" class="w-full px-5 py-2.5 flex items-center gap-3 text-left active:bg-slate-50 {{ h.rowClass }}">
+                        <div class="w-[5.75rem] shrink-0">
+                          <div class="text-[13px] font-semibold">{{ h.monthLabel }}</div>
+                          <div class="text-[10.5px] font-semibold whitespace-nowrap {{ h.statusClass }}">{{ h.status }}</div>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                          <div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full" style="width:{{ h.barPct }};background:{{ h.barColor }}"></div></div>
+                        </div>
+                        <div class="text-right shrink-0">
+                          <div class="text-[13.5px] font-bold num">{{ h.totalFmt }}</div>
+                          <div class="text-[10.5px] text-slate-400 num">{{ h.diffLabel }}</div>
+                        </div>
+                      </button>
+                    </li>
+                  </sc-for>
+                </ul>
               </sc-if>
             </sc-if>
             <sc-if value="{{ histNoRows }}" hint-placeholder-val="{{ false }}">
@@ -2748,6 +2773,31 @@
             <sc-if value="{{ hasSearchRows }}" hint-placeholder-val="{{ false }}">
               <ul class="divide-y divide-black/5">
                 <sc-for list="{{ searchRows }}" as="t" hint-placeholder-count="4">
+                  <li>
+                    <button onClick="{{ t.edit }}" class="w-full flex items-center gap-3 py-2.5 text-left active:opacity-60">
+                      <div class="w-9 h-9 rounded-xl grid place-items-center shrink-0" style="background:{{ t.tint }}"><i class="fa-solid {{ t.icon }} text-[13px]" style="color:{{ t.color }}"></i></div>
+                      <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-baseline gap-x-3">
+                          <span class="text-[13.5px] font-semibold min-w-0 flex-1 basis-[45%] truncate">{{ t.desc }}</span>
+                          <span class="text-[13.5px] font-bold num shrink-0 ml-auto {{ t.amountClass }}">{{ t.amountFmt }}</span>
+                        </div>
+                        <div class="flex items-baseline gap-2 text-[11.5px] text-slate-400">
+                          <span class="min-w-0 flex-1 truncate">{{ t.meta }}</span>
+                          <span class="shrink-0 num">{{ t.dateFmt }}</span>
+                        </div>
+                      </div>
+                    </button>
+                  </li>
+                </sc-for>
+              </ul>
+            </sc-if>
+            <sc-if value="{{ searchFutToggle }}" hint-placeholder-val="{{ false }}">
+              <button onClick="{{ onSearchFut }}" class="w-full min-h-11 py-2 px-3 rounded-xl bg-slate-50 text-[12.5px] font-semibold text-slate-600 flex items-center justify-center gap-2"><i class="fa-solid fa-calendar-days text-[11px]"></i>{{ searchFutLabel }}</button>
+            </sc-if>
+            <sc-if value="{{ searchFutOpen }}" hint-placeholder-val="{{ false }}">
+              <div class="pt-2 text-[10.5px] uppercase tracking-[0.12em] text-slate-400 font-semibold px-1">Lançamentos futuros · do mais próximo ao mais distante</div>
+              <ul class="divide-y divide-black/5">
+                <sc-for list="{{ searchFutRows }}" as="t" hint-placeholder-count="4">
                   <li>
                     <button onClick="{{ t.edit }}" class="w-full flex items-center gap-3 py-2.5 text-left active:opacity-60">
                       <div class="w-9 h-9 rounded-xl grid place-items-center shrink-0" style="background:{{ t.tint }}"><i class="fa-solid {{ t.icon }} text-[13px]" style="color:{{ t.color }}"></i></div>
@@ -4715,6 +4765,10 @@ class Component extends DCLogic {
     })();
     const recent = (s.showAllTx ? listTx : listTx.slice(0, 8)).map(txView);
     const searchRes = s.modal === 'search' ? this.searchTx(f.q) : null;
+    // busca: primeiro o que já aconteceu (mais recente em cima); o que está lançado para frente fica separado
+    const todayS = this.todayStr();
+    const srPast = searchRes ? searchRes.filter(t => t.date <= todayS) : [];
+    const srFut = searchRes ? searchRes.filter(t => t.date > todayS).reverse() : [];
     // extrato (só é calculado com a janela aberta)
     let st = null;
     const stRange = s.modal === 'statement' ? this.statementRange(f) : null;
@@ -4761,21 +4815,22 @@ class Component extends DCLogic {
     const selRest = sel ? Math.max(0, this.invoiceRemaining(sel.id, s.refMonth, true)) : 0;
     const selPaidSum = sel ? this.invoicePaidTotal(sel.id, s.refMonth) : 0;
     // histórico mês a mês
-    let histRows = [], histAvg = 0, histMax = null, histCount = 0;
+    let histRows = [], histFutRows = [], histAvg = 0, histMax = null, histOldCount = 0, histFutCount = 0;
     if (s.tab === 'cards') {
       const H = this.invoiceHistory(s.histAllCards ? null : (sel && sel.id));
-      histCount = H.length;
       const past = H.filter(r => r.st !== 'future' && r.st !== 'open').slice(0, 12);
       histAvg = past.length ? past.reduce((a, r) => a + r.total, 0) / past.length : 0;
       histMax = H.filter(r => r.st !== 'future').reduce((m, r) => (!m || r.total > m.total ? r : m), null);
-      // padrão: até 2 faturas futuras e os 12 meses anteriores; "mostrar todos" inclui as parcelas/assinaturas lá na frente
-      const near = H.filter(r => r.month <= this.addMonths(H.curInv, 2));
-      const shown = s.histShowAll ? H : near.slice(0, 14);
-      histCount = s.histShowAll ? H.length : (H.length > shown.length ? H.length : 0);
-      const maxAbs = shown.reduce((m, r) => Math.max(m, Math.abs(r.total)), 0) || 1;
+      // lista principal: da próxima fatura para trás (mais recente em cima). As faturas lá na frente
+      // (parcelas e assinaturas já lançadas) ficam num bloco separado, fechado, em ordem cronológica.
+      const nextInv = this.addMonths(H.curInv, 1);
+      const main = H.filter(r => r.month <= nextInv), fut = H.filter(r => r.month > nextInv).reverse();
+      const mainShown = s.histShowOld ? main : main.slice(0, 13);
+      histOldCount = main.length - mainShown.length; histFutCount = fut.length;
+      const all = mainShown.concat(s.histShowFuture ? fut : []);
+      const maxAbs = all.reduce((m, r) => Math.max(m, Math.abs(r.total)), 0) || 1;
       const ST = { paid: ['Paga', 'text-emerald-700', '#059669'], partial: ['Paga em parte', 'text-amber-700', '#d97706'], open: ['Aberta', 'text-brand-600', '#4a45e0'], closed: ['Não paga', 'text-rose-600', '#e11d48'], future: ['Futura', 'text-slate-400', '#cbd5e1'] };
-      histRows = shown.map((r, i) => {
-        const prev = shown[i + 1];
+      const row = (r, prev) => {
         const d = prev && prev.total ? (r.total - prev.total) / Math.abs(prev.total) * 100 : null;
         return {
           monthLabel: this.monthName(r.month, false), status: ST[r.st][0], statusClass: ST[r.st][1], barColor: ST[r.st][2],
@@ -4784,7 +4839,11 @@ class Component extends DCLogic {
           rowClass: r.month === s.refMonth ? 'bg-brand-50/60' : '',
           open: () => this.setState({ refMonth: r.month }, () => { try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {} })
         };
-      });
+      };
+      // "mês anterior" = o mês de calendário antes dele
+      const byMonth = {}; H.forEach(r => { byMonth[r.month] = r; });
+      histRows = mainShown.map(r => row(r, byMonth[this.addMonths(r.month, -1)]));
+      histFutRows = s.histShowFuture ? fut.map(r => row(r, byMonth[this.addMonths(r.month, -1)])) : [];
     }
     const invoiceItems = sel ? s.transactions.filter(t => t.pay === 'card' && t.cardId === sel.id && t.invoiceMonth === s.refMonth && this.isPostedTx(t)).sort((a, b) => (a.date < b.date ? 1 : -1)).map(t => Object.assign(txView(t), { locked: this.lockedTx(t), unlocked: !this.lockedTx(t) })) : [];
 
@@ -5062,8 +5121,12 @@ class Component extends DCLogic {
       histThisClass: 'h-9 px-3 rounded-lg text-[12px] font-semibold ' + (!s.histAllCards ? 'bg-white shadow-sm text-ink' : 'text-slate-500'),
       histAllClass: 'h-9 px-3 rounded-lg text-[12px] font-semibold ' + (s.histAllCards ? 'bg-white shadow-sm text-ink' : 'text-slate-500'),
       histAvgFmt: this.money(histAvg), histMaxFmt: histMax ? this.money(histMax.total) : '—', histMaxMonth: histMax ? this.monthName(histMax.month, false) : '',
-      histCanMore: !!s.histShowAll || histCount > 0, histMoreLabel: s.histShowAll ? 'Mostrar menos' : 'Mostrar todos os ' + histCount + ' meses (inclui faturas futuras)',
-      histToggleMore: () => this.setState({ histShowAll: !s.histShowAll }),
+      histCanOld: !!s.histShowOld || histOldCount > 0, histOldLabel: s.histShowOld ? 'Mostrar só os últimos 12 meses' : 'Ver ' + histOldCount + (histOldCount === 1 ? ' mês mais antigo' : ' meses mais antigos'),
+      histToggleOld: () => this.setState({ histShowOld: !s.histShowOld }),
+      histHasFut: histFutCount > 0, histFutOpen: !!s.histShowFuture && histFutCount > 0,
+      histFutLabel: s.histShowFuture ? 'Esconder faturas futuras' : 'Ver faturas futuras (' + histFutCount + (histFutCount === 1 ? ' mês' : ' meses') + ' com parcelas/assinaturas)',
+      histToggleFut: () => this.setState({ histShowFuture: !s.histShowFuture }),
+      histFutRows: histFutRows,
       invoiceItems: invoiceItems, hasInvoiceItems: invoiceItems.length > 0, noInvoiceItems: invoiceItems.length === 0,
       payBtnLabel: selRest === 0 && selTotal > 0 ? 'Fatura quitada' : selPaidSum > 0 ? 'Pagar restante' : 'Pagar fatura',
       payBtnClass: selRest === 0 && selTotal > 0 ? 'bg-brand-50 text-brand-700' : 'bg-brand-600 text-white',
@@ -5257,11 +5320,16 @@ class Component extends DCLogic {
       }),
       onSearch: e => this.setForm({ q: e.target.value }),
       searchQ: s.modal === 'search' ? (f.q || '') : '',
-      searchRows: searchRes ? searchRes.slice(0, 80).map(t => Object.assign(txView(t), { dateFmt: this.dateFull(t.date) })) : [],
-      hasSearchRows: !!(searchRes && searchRes.length),
+      searchRows: srPast.slice(0, 80).map(t => Object.assign(txView(t), { dateFmt: this.dateFull(t.date) })),
+      hasSearchRows: srPast.length > 0,
+      searchHasFut: srFut.length > 0, searchFutOpen: srFut.length > 0 && (!!f.showFuture || srPast.length === 0),
+      searchFutToggle: srPast.length > 0 && srFut.length > 0,
+      searchFutLabel: f.showFuture ? 'Esconder lançamentos futuros' : 'Ver ' + srFut.length + (srFut.length === 1 ? ' lançamento futuro' : ' lançamentos futuros') + ' (assinaturas e parcelas já lançadas)',
+      onSearchFut: () => this.setForm({ showFuture: !f.showFuture }),
+      searchFutRows: srFut.slice(0, 80).map(t => Object.assign(txView(t), { dateFmt: this.dateFull(t.date) })),
       searchInfo: !searchRes ? 'Digite ao menos 2 letras, ou um valor (ex.: 49,90). Busca em todos os meses.'
         : searchRes.length === 0 ? 'Nada encontrado.'
-        : searchRes.length + (searchRes.length === 1 ? ' lançamento encontrado' : ' lançamentos encontrados') + (searchRes.length > 80 ? ' — mostrando os 80 mais recentes' : '') + '. Toque para editar.',
+        : srPast.length + (srPast.length === 1 ? ' lançamento até hoje' : ' lançamentos até hoje') + (srPast.length > 80 ? ' (mostrando os 80 mais recentes)' : '') + (srFut.length ? ' · ' + srFut.length + ' futuro' + (srFut.length === 1 ? '' : 's') : '') + '. Toque para editar.',
       backupDue: backupDays === null ? s.transactions.length > 0 : backupDays >= 7,
       backupDueTitle: backupDays === null ? 'Você ainda não baixou um backup neste aparelho' : 'Seu último backup foi há ' + backupDays + ' dias',
       backupDueClass: backupDays === null || backupDays >= 14 ? 'border-rose-200' : 'border-amber-200',
