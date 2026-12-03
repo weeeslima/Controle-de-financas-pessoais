@@ -2336,6 +2336,10 @@
                         <div class="text-[11.5px] truncate {{ t.invMetaClass }}">{{ t.invMeta }}</div>
                       </div>
                     </button>
+                    <sc-if value="{{ t.locked }}" hint-placeholder-val="{{ false }}">
+                      <span class="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 h-9 text-[11.5px] font-semibold text-slate-500"><i class="fa-solid fa-lock text-[10px]"></i>Fatura paga</span>
+                    </sc-if>
+                    <sc-if value="{{ t.unlocked }}" hint-placeholder-val="{{ true }}">
                     <div class="flex items-center gap-1.5 w-full sm:w-auto">
                       <span class="text-[10.5px] uppercase tracking-wider text-slate-400 font-semibold">Fatura</span>
                       <select onChange="{{ t.move }}" value="{{ t.invoiceMonth }}" class="h-11 sm:h-9 rounded-lg border-slate-200 text-[12px] py-0 pl-2 pr-7 text-slate-600 bg-slate-50">
@@ -2345,6 +2349,7 @@
                       </select>
                       <button onClick="{{ t.del }}" class="w-11 h-11 rounded-xl grid place-items-center text-slate-300 active:bg-rose-50 active:text-rose-500"><i class="fa-solid fa-xmark text-sm"></i></button>
                     </div>
+                    </sc-if>
                   </li>
                 </sc-for>
               </ul>
@@ -2355,6 +2360,56 @@
             </sc-if>
             <sc-if value="{{ noInvoiceItems }}" hint-placeholder-val="{{ false }}">
               <div class="px-5 py-12 text-center text-[13px] text-slate-400">Nenhuma despesa nesta fatura. Use “+ Despesa” e ajuste o mês de lançamento se o banco fechou em outra data.</div>
+            </sc-if>
+          </div>
+          <div class="mt-5 rounded-2xl bg-white border border-black/5 overflow-hidden">
+            <div class="px-5 pt-4 pb-3 flex flex-wrap items-center gap-3">
+              <div class="min-w-0 w-full sm:w-auto sm:flex-1">
+                <h2 class="text-[13px] font-bold">Faturas mês a mês</h2>
+                <p class="text-[11.5px] text-slate-400">{{ histSubtitle }}</p>
+              </div>
+              <div class="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl w-full sm:w-auto shrink-0">
+                <button onClick="{{ histThis }}" class="{{ histThisClass }}">Este cartão</button>
+                <button onClick="{{ histAll }}" class="{{ histAllClass }}">Todos</button>
+              </div>
+            </div>
+            <div class="px-5 pb-3 grid grid-cols-2 gap-2">
+              <div class="rounded-xl bg-slate-50 p-3 min-w-0">
+                <div class="text-[10.5px] uppercase tracking-[0.1em] text-slate-400 font-semibold">Média (12 meses)</div>
+                <div class="text-[15px] font-extrabold num [overflow-wrap:anywhere]">{{ histAvgFmt }}</div>
+              </div>
+              <div class="rounded-xl bg-slate-50 p-3 min-w-0">
+                <div class="text-[10.5px] uppercase tracking-[0.1em] text-slate-400 font-semibold">Maior fatura</div>
+                <div class="text-[15px] font-extrabold num [overflow-wrap:anywhere]">{{ histMaxFmt }}</div>
+                <div class="text-[11px] text-slate-400">{{ histMaxMonth }}</div>
+              </div>
+            </div>
+            <sc-if value="{{ histHasRows }}" hint-placeholder-val="{{ true }}">
+              <ul class="divide-y divide-black/5 border-t border-black/5">
+                <sc-for list="{{ histRows }}" as="h" hint-placeholder-count="6">
+                  <li>
+                    <button onClick="{{ h.open }}" class="w-full px-5 py-2.5 flex items-center gap-3 text-left active:bg-slate-50 {{ h.rowClass }}">
+                      <div class="w-[5.75rem] shrink-0">
+                        <div class="text-[13px] font-semibold">{{ h.monthLabel }}</div>
+                        <div class="text-[10.5px] font-semibold whitespace-nowrap {{ h.statusClass }}">{{ h.status }}</div>
+                      </div>
+                      <div class="flex-1 min-w-0">
+                        <div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full" style="width:{{ h.barPct }};background:{{ h.barColor }}"></div></div>
+                      </div>
+                      <div class="text-right shrink-0">
+                        <div class="text-[13.5px] font-bold num">{{ h.totalFmt }}</div>
+                        <div class="text-[10.5px] text-slate-400 num">{{ h.diffLabel }}</div>
+                      </div>
+                    </button>
+                  </li>
+                </sc-for>
+              </ul>
+              <sc-if value="{{ histCanMore }}" hint-placeholder-val="{{ false }}">
+                <button onClick="{{ histToggleMore }}" class="w-full h-11 border-t border-black/5 text-[12.5px] font-semibold text-brand-600">{{ histMoreLabel }}</button>
+              </sc-if>
+            </sc-if>
+            <sc-if value="{{ histNoRows }}" hint-placeholder-val="{{ false }}">
+              <p class="px-5 pb-5 text-[12.5px] text-slate-400">Nenhuma fatura registrada ainda.</p>
             </sc-if>
           </div>
           <p class="mt-3 text-[11.5px] text-slate-400 leading-relaxed">Conciliação: o mês da fatura é calculado pelo dia de fechamento, mas você pode movê-lo item por item no seletor acima para bater com o extrato do banco.</p>
@@ -2715,6 +2770,36 @@
         </sc-if>
 
         <sc-if value="{{ isTxModal }}" hint-placeholder-val="{{ true }}">
+          <sc-if value="{{ txLocked }}" hint-placeholder-val="{{ false }}">
+            <div class="flex flex-col gap-4">
+              <div class="rounded-xl bg-amber-50 ring-1 ring-amber-200 p-3 flex gap-2.5">
+                <i class="fa-solid fa-lock text-amber-700 text-[13px] mt-0.5"></i>
+                <p class="text-[12.5px] text-amber-900 leading-relaxed">{{ txLockedMsg }}</p>
+              </div>
+              <dl class="rounded-xl bg-slate-50 divide-y divide-black/5 text-[13px]">
+                <sc-for list="{{ txLockedRows }}" as="r" hint-placeholder-count="4">
+                  <div class="flex items-baseline justify-between gap-3 px-3 py-2.5">
+                    <dt class="text-slate-400 shrink-0">{{ r.label }}</dt>
+                    <dd class="font-semibold text-right num [overflow-wrap:anywhere]">{{ r.value }}</dd>
+                  </div>
+                </sc-for>
+              </dl>
+              <label class="block">
+                <span class="text-[11px] uppercase tracking-[0.12em] text-slate-400 font-semibold">Descrição</span>
+                <input onInput="{{ onDesc }}" value="{{ form.desc }}" autocomplete="off" class="mt-1 w-full h-12 rounded-xl border-slate-200 text-[14px]" />
+              </label>
+              <label class="block">
+                <span class="text-[11px] uppercase tracking-[0.12em] text-slate-400 font-semibold">Categoria</span>
+                <select onChange="{{ onCategory }}" value="{{ form.categoryId }}" class="mt-1 w-full h-12 rounded-xl border-slate-200 text-[13.5px]">
+                  <sc-for list="{{ formCats }}" as="c" hint-placeholder-count="4">
+                    <option value="{{ c.id }}">{{ c.name }}</option>
+                  </sc-for>
+                </select>
+              </label>
+              <button onClick="{{ submitTx }}" class="h-12 rounded-2xl bg-brand-600 text-white text-[14px] font-bold">Salvar alterações</button>
+            </div>
+          </sc-if>
+          <sc-if value="{{ txUnlocked }}" hint-placeholder-val="{{ true }}">
           <div class="flex flex-col gap-4">
             <div class="grid grid-cols-4 gap-1 p-1 bg-slate-100 rounded-2xl">
               <button onClick="{{ setTypeExpense }}" class="{{ typeExpenseClass }}">Despesa</button>
@@ -2854,6 +2939,7 @@
             </sc-if>
             <button onClick="{{ submitTx }}" class="h-12 rounded-2xl bg-brand-600 text-white text-[14px] font-bold">Salvar lançamento</button>
           </div>
+          </sc-if>
         </sc-if>
 
         <sc-if value="{{ isAccountModal }}" hint-placeholder-val="{{ false }}">
@@ -3667,6 +3753,12 @@ class Component extends DCLogic {
     return (bank ? ix.bank : ix.all)[cardId + '|' + ym] || 0;
   }
   invoicePaid(cardId, ym) { return this.state.payments.find(p => p.cardId === cardId && p.month === ym); }
+  // compra de cartão numa fatura já quitada: valor, data e fatura ficam travados (descrição e categoria podem mudar)
+  lockedTx(t) {
+    if (!t || t.pay !== 'card' || !t.cardId || !t.invoiceMonth || !this.isPostedTx(t)) return false;
+    return this.invoicePaidTotal(t.cardId, t.invoiceMonth) > 0 && this.invoiceRemaining(t.cardId, t.invoiceMonth, true) <= 0;
+  }
+  lockedMsg(t) { return 'A fatura de ' + this.monthName(t.invoiceMonth, false) + ' do ' + ((this.card(t.cardId) || {}).name || 'cartão') + ' já foi paga. Para mudar valor ou excluir, desfaça o pagamento na aba Cartões.'; }
   invoicePaidTotal(cardId, ym) {
     return this.state.payments.reduce((a, p) => a + (p.cardId === cardId && p.month === ym ? p.amount : 0), 0);
   }
@@ -3783,7 +3875,7 @@ class Component extends DCLogic {
         toAmount: t.toAmount != null ? t.toAmount : 0, toAmountText: t.toAmount != null ? 'x' : '',
         date: t.date, categoryId: t.categoryId, pay: t.pay, accountId: t.accountId, toAccountId: t.toAccountId,
         cardId: t.cardId, installments: 1, invoiceMonth: t.invoiceMonth || this.invoiceMonthFor(t.date, this.card(t.cardId)),
-        invoiceTouched: true, paid: t.paid !== false, inst: t.inst || null
+        invoiceTouched: true, paid: t.paid !== false, inst: t.inst || null, locked: this.lockedTx(t)
       }
     });
   }
@@ -3844,6 +3936,13 @@ class Component extends DCLogic {
 
   submitTx() {
     let f = this.state.form;
+    if (f.id && f.locked) {
+      const old = this.state.transactions.find(t => t.id === f.id);
+      const desc = (f.desc || '').trim() || (old && old.desc) || '';
+      const catId = f.categoryId || (old && old.categoryId);
+      this.up(st => ({ transactions: st.transactions.map(t => t.id === f.id ? Object.assign({}, t, { desc: desc, categoryId: catId }) : t), modal: null, form: {} }));
+      return this.toast('Lançamento atualizado.');
+    }
     if (f.calc) {
       const v = this.evalExpr(f.calcText);
       if (v === null) return this.toast('Termine a conta no campo de valor.');
@@ -3909,6 +4008,7 @@ class Component extends DCLogic {
   delTx(id) {
     const t = this.state.transactions.find(x => x.id === id);
     if (!t) return;
+    if (this.lockedTx(t)) return this.toast(this.lockedMsg(t));
     const val = t.type === 'transfer' ? this.fmtC(t.amount, this.accCur(t.accountId)) : t.fx ? this.fmtC(t.fx.amount, t.fx.cur) : this.fmt(t.amount);
     const extra = t.inst ? '\n\nSó a parcela ' + t.inst.n + '/' + t.inst.total + ' será excluída.' : t.subId ? '\n\nSó este mês da assinatura será excluído.' : '';
     this.ask('Excluir "' + (t.desc || 'lançamento') + '" de ' + val + ' (' + this.dateBR(t.date) + ')?' + extra, () => {
@@ -3919,7 +4019,11 @@ class Component extends DCLogic {
       this.toast('Lançamento excluído.');
     }, 'Excluir');
   }
-  moveTx(id, ym) { this.up(s => ({ transactions: s.transactions.map(t => t.id === id ? Object.assign({}, t, { invoiceMonth: ym }) : t) })); this.toast('Movida para ' + this.monthName(ym, false)); }
+  moveTx(id, ym) {
+    const tx = this.state.transactions.find(x => x.id === id);
+    if (this.lockedTx(tx)) { this.forceUpdate(); return this.toast(this.lockedMsg(tx)); }
+    this.up(s => ({ transactions: s.transactions.map(t => t.id === id ? Object.assign({}, t, { invoiceMonth: ym }) : t) })); this.toast('Movida para ' + this.monthName(ym, false));
+  }
 
   saveAccount() {
     let f = this.state.form;
@@ -4092,10 +4196,11 @@ class Component extends DCLogic {
         // mesma assinatura, nova versão a partir de "from" (meses anteriores ficam como estavam)
         const versions = (old.versions || []).filter(v => v.from < from).concat([Object.assign({ from: from }, fields)]);
         subs = st.subs.map(x => x.id === old.id ? Object.assign({}, x, { versions: versions }) : x);
-        tx = st.transactions.filter(t => !(t.subId === old.id && t.subMonth >= from));
+        tx = st.transactions.filter(t => !(t.subId === old.id && t.subMonth >= from) || this.lockedTx(t));
       } else {
         subs = st.subs.map(x => x.id === f.id ? Object.assign({}, x, fields, { versions: [], start: old ? old.start : sub.start, end: old ? old.end : null }) : x);
-        tx = st.transactions.filter(t => !(t.subId === f.id));
+        // cobranças que já estão em fatura paga ficam como foram cobradas
+        tx = st.transactions.filter(t => !(t.subId === f.id) || this.lockedTx(t));
       }
       return { subs: subs, transactions: tx, modal: null, form: {} };
     }, () => { this.up({ transactions: this.state.transactions }); this.syncSubs(); this.toast(f.id ? 'Alterado a partir de ' + this.monthName(from, false) + '.' : 'Assinatura lançada nos próximos meses.'); });
@@ -4106,14 +4211,18 @@ class Component extends DCLogic {
       if (end < sub.start) return this.delSub(sub, true);
       this.up(st => ({
         subs: st.subs.map(x => x.id === sub.id ? Object.assign({}, x, { end: end }) : x),
-        transactions: st.transactions.filter(t => !(t.subId === sub.id && t.subMonth >= fromYm))
+        transactions: st.transactions.filter(t => !(t.subId === sub.id && t.subMonth >= fromYm) || this.lockedTx(t))
       }));
       this.toast('Encerrada a partir de ' + this.monthName(fromYm, false) + '.');
     }, 'Encerrar');
   }
   delSub(sub, silent) {
     const go = () => {
-      this.up(st => ({ subs: st.subs.filter(x => x.id !== sub.id), transactions: st.transactions.filter(t => t.subId !== sub.id) }));
+      // cobranças em faturas pagas continuam, como compras comuns
+      this.up(st => ({ subs: st.subs.filter(x => x.id !== sub.id), transactions: st.transactions.filter(t => t.subId !== sub.id || this.lockedTx(t)).map(t => {
+        if (t.subId !== sub.id) return t;
+        const o = Object.assign({}, t); delete o.subId; delete o.subMonth; return o;
+      }) }));
       this.toast('Assinatura excluída.');
     };
     if (silent) return go();
@@ -4265,6 +4374,24 @@ class Component extends DCLogic {
     };
     reader.readAsText(file);
     e.target.value = '';
+  }
+  /* histórico de faturas por mês (de um cartão ou de todos): total, quanto foi pago e situação */
+  invoiceHistory(cardId) {
+    const s = this.state, all = this.invIndex().all;
+    const cards = cardId ? s.cards.filter(c => c.id === cardId) : s.cards;
+    const ids = {}; cards.forEach(c => { ids[c.id] = true; });
+    const months = {};
+    Object.keys(all).forEach(k => { const i = k.indexOf('|'), cid = k.slice(0, i), m = k.slice(i + 1); if (ids[cid] && m && m !== 'undefined') (months[m] = months[m] || { total: 0, paid: 0 }).total += all[k]; });
+    s.payments.forEach(p => { if (ids[p.cardId] && p.month) (months[p.month] = months[p.month] || { total: 0, paid: 0 }).paid += p.amount; });
+    const today = this.todayStr();
+    const curInv = cardId ? this.invoiceMonthFor(today, cards[0]) : cards.reduce((m, c) => { const x = this.invoiceMonthFor(today, c); return !m || x < m ? x : m; }, '');
+    const list = Object.keys(months).sort().reverse().map(m => {
+      const g = months[m], total = this.r2(g.total), paid = this.r2(g.paid);
+      const st = total > 0 && paid >= total - 0.005 ? 'paid' : paid > 0 ? 'partial' : m > curInv ? 'future' : m === curInv ? 'open' : 'closed';
+      return { month: m, total: total, paid: paid, st: st };
+    }).filter(r => r.total !== 0 || r.paid !== 0);
+    list.curInv = curInv;
+    return list;
   }
   invoiceRows() {
     const s = this.state, card = this.card(s.selectedCardId);
@@ -4633,7 +4760,33 @@ class Component extends DCLogic {
     const selPaid = sel ? this.invoicePaid(sel.id, s.refMonth) : null;
     const selRest = sel ? Math.max(0, this.invoiceRemaining(sel.id, s.refMonth, true)) : 0;
     const selPaidSum = sel ? this.invoicePaidTotal(sel.id, s.refMonth) : 0;
-    const invoiceItems = sel ? s.transactions.filter(t => t.pay === 'card' && t.cardId === sel.id && t.invoiceMonth === s.refMonth && this.isPostedTx(t)).sort((a, b) => (a.date < b.date ? 1 : -1)).map(txView) : [];
+    // histórico mês a mês
+    let histRows = [], histAvg = 0, histMax = null, histCount = 0;
+    if (s.tab === 'cards') {
+      const H = this.invoiceHistory(s.histAllCards ? null : (sel && sel.id));
+      histCount = H.length;
+      const past = H.filter(r => r.st !== 'future' && r.st !== 'open').slice(0, 12);
+      histAvg = past.length ? past.reduce((a, r) => a + r.total, 0) / past.length : 0;
+      histMax = H.filter(r => r.st !== 'future').reduce((m, r) => (!m || r.total > m.total ? r : m), null);
+      // padrão: até 2 faturas futuras e os 12 meses anteriores; "mostrar todos" inclui as parcelas/assinaturas lá na frente
+      const near = H.filter(r => r.month <= this.addMonths(H.curInv, 2));
+      const shown = s.histShowAll ? H : near.slice(0, 14);
+      histCount = s.histShowAll ? H.length : (H.length > shown.length ? H.length : 0);
+      const maxAbs = shown.reduce((m, r) => Math.max(m, Math.abs(r.total)), 0) || 1;
+      const ST = { paid: ['Paga', 'text-emerald-700', '#059669'], partial: ['Paga em parte', 'text-amber-700', '#d97706'], open: ['Aberta', 'text-brand-600', '#4a45e0'], closed: ['Não paga', 'text-rose-600', '#e11d48'], future: ['Futura', 'text-slate-400', '#cbd5e1'] };
+      histRows = shown.map((r, i) => {
+        const prev = shown[i + 1];
+        const d = prev && prev.total ? (r.total - prev.total) / Math.abs(prev.total) * 100 : null;
+        return {
+          monthLabel: this.monthName(r.month, false), status: ST[r.st][0], statusClass: ST[r.st][1], barColor: ST[r.st][2],
+          barPct: Math.max(2, Math.abs(r.total) / maxAbs * 100).toFixed(1) + '%', totalFmt: this.moneyS(r.total),
+          diffLabel: r.st === 'partial' ? 'pago ' + this.money(r.paid) : d === null || !isFinite(d) ? '' : (d >= 0 ? '+' : '−') + Math.abs(d).toFixed(0) + '% vs mês anterior',
+          rowClass: r.month === s.refMonth ? 'bg-brand-50/60' : '',
+          open: () => this.setState({ refMonth: r.month }, () => { try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {} })
+        };
+      });
+    }
+    const invoiceItems = sel ? s.transactions.filter(t => t.pay === 'card' && t.cardId === sel.id && t.invoiceMonth === s.refMonth && this.isPostedTx(t)).sort((a, b) => (a.date < b.date ? 1 : -1)).map(t => Object.assign(txView(t), { locked: this.lockedTx(t), unlocked: !this.lockedTx(t) })) : [];
 
     const monthOptions = [];
     for (let i = -6; i <= 12; i++) { const m = this.addMonths(s.refMonth, i); monthOptions.push({ value: m, label: this.monthName(m, false) }); }
@@ -4903,6 +5056,14 @@ class Component extends DCLogic {
         invoiceTotalFmt: this.moneyS(selTotal), invoiceTotalClass: selTotal < -0.004 ? 'text-emerald-600' : '',
         itemsLabel: invoiceItems.length + (invoiceItems.length === 1 ? ' lançamento' : ' lançamentos')
       } : { name: '', closingDay: '', dueDay: '', invoiceMonthLabel: '', invoiceTotalFmt: '', invoiceTotalClass: '', itemsLabel: '' },
+      histRows: histRows, histHasRows: histRows.length > 0, histNoRows: s.tab === 'cards' && histRows.length === 0,
+      histSubtitle: (s.histAllCards ? 'Todos os cartões somados' : (sel ? sel.name : '')) + ' · toque num mês para abrir a fatura',
+      histThis: () => this.setState({ histAllCards: false }), histAll: () => this.setState({ histAllCards: true }),
+      histThisClass: 'h-9 px-3 rounded-lg text-[12px] font-semibold ' + (!s.histAllCards ? 'bg-white shadow-sm text-ink' : 'text-slate-500'),
+      histAllClass: 'h-9 px-3 rounded-lg text-[12px] font-semibold ' + (s.histAllCards ? 'bg-white shadow-sm text-ink' : 'text-slate-500'),
+      histAvgFmt: this.money(histAvg), histMaxFmt: histMax ? this.money(histMax.total) : '—', histMaxMonth: histMax ? this.monthName(histMax.month, false) : '',
+      histCanMore: !!s.histShowAll || histCount > 0, histMoreLabel: s.histShowAll ? 'Mostrar menos' : 'Mostrar todos os ' + histCount + ' meses (inclui faturas futuras)',
+      histToggleMore: () => this.setState({ histShowAll: !s.histShowAll }),
       invoiceItems: invoiceItems, hasInvoiceItems: invoiceItems.length > 0, noInvoiceItems: invoiceItems.length === 0,
       payBtnLabel: selRest === 0 && selTotal > 0 ? 'Fatura quitada' : selPaidSum > 0 ? 'Pagar restante' : 'Pagar fatura',
       payBtnClass: selRest === 0 && selTotal > 0 ? 'bg-brand-50 text-brand-700' : 'bg-brand-600 text-white',
@@ -5064,6 +5225,16 @@ class Component extends DCLogic {
 
       modalOpen: !!s.modal, closeModal: () => this.close(),
       isSearchModal: s.modal === 'search',
+      txLocked: s.modal === 'tx' && !!f.locked, txUnlocked: !(s.modal === 'tx' && f.locked),
+      txLockedMsg: s.modal === 'tx' && f.locked ? (() => { const t = s.transactions.find(x => x.id === f.id); return t ? this.lockedMsg(t) + ' Descrição e categoria podem ser alteradas.' : ''; })() : '',
+      txLockedRows: s.modal === 'tx' && f.locked ? (() => {
+        const t = s.transactions.find(x => x.id === f.id); if (!t) return [];
+        return [
+          { label: 'Valor', value: this.fmt(t.amount) + (t.inst ? ' · parcela ' + t.inst.n + '/' + t.inst.total : '') },
+          { label: 'Data da compra', value: this.dateFull(t.date) },
+          { label: 'Cartão', value: ((this.card(t.cardId) || {}).name || '—') + ' · fatura ' + this.monthName(t.invoiceMonth, false) }
+        ];
+      })() : [],
       modalWidth: s.modal === 'statement' ? 'sm:max-w-2xl' : 'sm:max-w-md',
       isStatementModal: s.modal === 'statement',
       stPeriods: [['15', '15 dias'], ['30', '30 dias'], ['60', '60 dias'], ['90', '90 dias'], ['month', 'Este mês'], ['custom', 'Período']].map(p => ({
@@ -5104,6 +5275,7 @@ class Component extends DCLogic {
         : s.modal === 'detail' ? (detail.title || 'Detalhe')
         : s.modal === 'search' ? 'Buscar lançamentos'
         : s.modal === 'statement' ? 'Extrato · ' + this.accName(f.accountId)
+        : s.modal === 'tx' && f.locked ? 'Compra em fatura paga'
         : s.modal === 'sub' ? (f.id ? 'Editar assinatura' : 'Nova assinatura')
         : s.modal === 'tx' ? (f.id ? 'Editar lançamento' : (f.type === 'income' ? 'Nova receita' : f.type === 'transfer' ? 'Nova transferência' : 'Nova despesa'))
         : s.modal === 'account' ? (f.id ? 'Editar conta' : 'Nova conta')
