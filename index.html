@@ -2867,7 +2867,10 @@
                 <button onClick="{{ calcEq }}" class="w-11 h-10 rounded-xl bg-brand-600 text-white text-[16px] font-bold">=</button>
                 <button onPointerDown="{{ keepFocus }}" onMouseDown="{{ keepFocus }}" onClick="{{ calcClear }}" class="ml-auto h-10 px-3 rounded-xl bg-slate-100 text-[12px] font-semibold text-slate-500">Limpar</button>
               </div>
-              <p class="mt-1.5 text-[11px] text-slate-400">{{ calcHint }}</p>
+              <sc-if value="{{ showRefundBtn }}" hint-placeholder-val="{{ true }}">
+                <button onPointerDown="{{ keepFocus }}" onMouseDown="{{ keepFocus }}" onClick="{{ toggleRefund }}" aria-pressed="{{ refundOn }}" class="mt-2 w-full h-10 rounded-xl text-[12.5px] font-semibold flex items-center justify-center gap-2 {{ refundBtnClass }}"><i class="fa-solid fa-rotate-left text-[11px]"></i>{{ refundBtnLabel }}</button>
+              </sc-if>
+              <p class="mt-1.5 text-[11px] {{ calcHintClass }}">{{ calcHint }}</p>
               <sc-if value="{{ hasFxHint }}" hint-placeholder-val="{{ false }}">
                 <p class="mt-1 text-[11.5px] font-semibold text-brand-600 num">{{ fxHint }}</p>
               </sc-if>
@@ -3809,6 +3812,136 @@ class Component extends DCLogic {
     return this.invoicePaidTotal(t.cardId, t.invoiceMonth) > 0 && this.invoiceRemaining(t.cardId, t.invoiceMonth, true) <= 0;
   }
   lockedMsg(t) { return 'A fatura de ' + this.monthName(t.invoiceMonth, false) + ' do ' + ((this.card(t.cardId) || {}).name || 'cartão') + ' já foi paga. Para mudar valor ou excluir, desfaça o pagamento na aba Cartões.'; }
+  // faturas já quitadas cujo total mudaria com este lançamento (novo ou editado)
+  paidInvoiceImpact(f) {
+    const s = this.state, today = this.todayStr();
+    const old = f.id ? s.transactions.find(t => t.id === f.id) : null;
+    const d = {};
+    const add = (c, m, v) => { if (!c || !m) return; const k = c + '|' + m; d[k] = (d[k] || 0) + v; };
+    if (old && old.pay === 'card' && this.isPostedTx(old)) add(old.cardId, old.invoiceMonth, -old.amount);
+    if (f.type === 'expense' && f.pay === 'card' && f.cardId && f.invoiceMonth) {
+      if (old) {
+        if (!(old.subId && f.date > today)) add(f.cardId, f.invoiceMonth, Number(f.amount) || 0);
+      } else {
+        const n = Math.max(1, Number(f.installments) || 1), cents = Math.round((Number(f.amount) || 0) * 100);
+        const per = Math.floor(cents / n), rem = cents - per * n;
+        for (let i = 0; i < n; i++) add(f.cardId, this.addMonths(f.invoiceMonth, i), (per + (i === 0 ? rem : 0)) / 100);
+      }
+    }
+    const lines = this.paidInvoiceLines(d);
+    if (!lines.length) return '';
+    return (old ? 'Você está editando um item de uma fatura já quitada.' : 'Você está lançando numa fatura já quitada.')
+      + '\n\n' + lines.join('\n') + '\n\nA fatura vai ficar diferente do valor que foi pago. Se a compra realmente é dessa fatura, salve; se não, troque o mês de lançamento.';
+  }
+  // d: { 'cartão|mês': variação } → linhas só das faturas já quitadas
+  paidInvoiceLines(d) {
+    const lines = [];
+    Object.keys(d).sort().forEach(k => {
+      if (Math.abs(d[k]) < 0.005) return;
+      const c = k.split('|')[0], m = k.split('|')[1];
+      const paid = this.invoicePaidTotal(c, m);
+      if (!(paid > 0) || this.invoiceRemaining(c, m, true) > 0) return;
+      const tot = this.invoiceTotal(c, m, true);
+      lines.push('• ' + ((this.card(c) || {}).name || 'Cartão') + ', fatura de ' + this.monthName(m, false) + ': total vai de ' + this.money(tot) + ' para ' + this.money(tot + d[k]) + ' (pago: ' + this.money(paid) + ')');
+    });
+    return lines;
+  }
+  // variação por fatura (cartão|mês) entre o lançamento antigo e o novo
+  invoiceDelta(old, nw) {
+    const d = {}, add = (c, m, v) => { if (!c || !m) return; const k = c + '|' + m; d[k] = (d[k] || 0) + v; };
+    if (old && old.pay === 'card' && this.isPostedTx(old)) add(old.cardId, old.invoiceMonth, -old.amount);
+    if (nw && nw.pay === 'card' && nw.type === 'expense' && this.isPostedTx(nw)) add(nw.cardId, nw.invoiceMonth, Number(nw.amount) || 0);
+    return d;
+  }
+
+  /* ---------- avisos: o que uma mudança afeta no passado ---------- */
+  monthStartStr() { return this.todayStr().slice(0, 7) + '-01'; }
+  // saldo de hoje de uma conta num conjunto hipotético de dados (mesma regra do accountBalance)
+  balanceWith(id, txs, accs, pays) {
+    const a = accs.find(x => x.id === id); if (!a) return 0;
+    const ok = d => !a.initialDate || (d || '') >= a.initialDate;
+    let bal = Number(a.initial) || 0;
+    txs.forEach(t => {
+      if (t.pay !== 'account' || !t.paid || (t.accountId !== id && t.toAccountId !== id) || !ok(t.date)) return;
+      if (t.type === 'transfer') {
+        if (t.accountId === id) bal -= t.amount;
+        if (t.toAccountId === id) bal += (t.toAmount != null ? t.toAmount : t.amount);
+        return;
+      }
+      const v = t.fx ? t.fx.amount : t.amount;
+      bal += t.type === 'income' ? v : -v;
+    });
+    const r = (a.currency || 'BRL') !== 'BRL' ? (Number(a.avgRate) || Number(a.rate) || 0) : 1;
+    pays.forEach(p => { if (p.accountId === id && ok(p.date) && r) bal -= p.amount / r; });
+    return this.r2(bal);
+  }
+  /* compara o estado atual com um hipotético (next) e descreve o que muda:
+     saldos de hoje das contas e lançamentos em moeda estrangeira que mudam de valor em R$ (custo médio) */
+  historyImpact(next, opts) {
+    const s = this.state; opts = opts || {};
+    const r = this.recomputeFx(next.tx || s.transactions, next.acc || s.accounts);
+    const nt = r.tx, na = r.acc, np = next.pay || s.payments;
+    const lines = [];
+    if (opts.balances !== false) {
+      (opts.accounts || s.accounts.map(a => a.id)).forEach(id => {
+        const a0 = s.accounts.find(a => a.id === id); if (!a0) return;
+        const b0 = this.balanceWith(id, s.transactions, s.accounts, s.payments), b1 = this.balanceWith(id, nt, na, np);
+        if (Math.abs(b1 - b0) < 0.005) return;
+        const cur = a0.currency || 'BRL';
+        lines.push('• ' + this.accName(a0) + ': saldo de hoje ' + this.moneyC(b0, cur) + ' → ' + this.moneyC(b1, cur) + (opts.since ? ' (muda desde ' + this.dateFull(opts.since) + ')' : ''));
+      });
+    }
+    const prev = {}; s.transactions.forEach(t => { prev[t.id] = t; });
+    let n = 0, v0 = 0, v1 = 0, first = null;
+    nt.forEach(t => {
+      const o = prev[t.id];
+      if (!o || !t.fx || !o.fx || (opts.skip && opts.skip.indexOf(t.id) >= 0)) return;
+      if (Math.abs(o.amount - t.amount) >= 0.005) { n++; v0 += o.amount; v1 += t.amount; if (!first || t.date < first) first = t.date; }
+    });
+    if (n) lines.push('• Custo médio: ' + n + (n === 1 ? ' outro lançamento' : ' outros lançamentos') + ' em moeda estrangeira, a partir de ' + this.dateFull(first) + ', ' + (n === 1 ? 'muda' : 'mudam') + ' de valor em reais (' + this.money(v0) + ' → ' + this.money(v1) + ')');
+    return lines;
+  }
+  // lançamento como ficaria salvo a partir do formulário (para simular antes de salvar)
+  formToTx(f, old) {
+    const base = Object.assign({}, old || { id: '__novo' });
+    if (f.type === 'transfer') {
+      const conv = this.accCur(f.accountId) !== this.accCur(f.toAccountId);
+      return Object.assign(base, { type: 'transfer', pay: 'account', date: f.date, amount: f.amount, toAmount: conv ? f.toAmount : null, accountId: f.accountId, toAccountId: f.toAccountId, paid: f.paid !== false, categoryId: null, cardId: null, invoiceMonth: null, fx: null });
+    }
+    const foreign = f.pay === 'account' && this.accCur(f.accountId) !== 'BRL';
+    return Object.assign(base, {
+      type: f.type, date: f.date, categoryId: f.categoryId, pay: f.pay,
+      amount: foreign ? Math.round(f.amount * this.accRate(f.accountId) * 100) / 100 : f.amount,
+      fx: foreign ? { cur: this.accCur(f.accountId), amount: f.amount, rate: this.accRate(f.accountId) } : null,
+      accountId: f.pay === 'account' ? f.accountId : null, cardId: f.pay === 'card' ? f.cardId : null,
+      invoiceMonth: f.pay === 'card' ? f.invoiceMonth : null, paid: f.pay === 'card' ? false : f.paid !== false
+    });
+  }
+  // lançamento que troca de mês: quanto sai de um mês e entra no outro (relatórios e plano)
+  monthMoveLine(old, nw) {
+    if (!old || !nw || old.type === 'transfer' || nw.type === 'transfer') return '';
+    const m0 = (old.date || '').slice(0, 7), m1 = (nw.date || '').slice(0, 7);
+    if (!m0 || !m1 || m0 === m1) return '';
+    const what = nw.type === 'income' ? 'a receita' : 'o gasto';
+    const cat = this.cat(nw.categoryId).name;
+    return '• Sai de ' + this.monthName(m0, false) + ' e vai para ' + this.monthName(m1, false) + ': ' + what + ' em ' + cat + ' de ' + this.monthName(m0, false) + ' cai ' + this.money(Math.abs(old.amount)) + ' e o de ' + this.monthName(m1, false) + ' sobe ' + this.money(Math.abs(nw.amount));
+  }
+  // aviso ao editar um lançamento (fatura quitada, saldo de meses anteriores, custo médio, troca de mês)
+  editWarning(f) {
+    const s = this.state, old = s.transactions.find(t => t.id === f.id);
+    if (!old) return '';
+    const nw = this.formToTx(f, old);
+    const paid = this.paidInvoiceLines(this.invoiceDelta(old, nw));
+    const ms = this.monthStartStr();
+    const since = old.date < nw.date ? old.date : nw.date;
+    const past = since < ms;
+    const hist = this.historyImpact({ tx: s.transactions.map(t => t.id === old.id ? nw : t) }, { skip: [old.id], balances: past, since: since });
+    const move = this.monthMoveLine(old, nw);
+    const lines = paid.concat(hist).concat(move ? [move] : []);
+    if (!lines.length) return '';
+    const head = paid.length ? 'Você está editando um item de uma fatura já quitada.' : 'Esta alteração muda valores do passado.';
+    return head + '\n\n' + lines.join('\n') + '\n\n' + (paid.length ? 'A fatura vai ficar diferente do valor que foi pago. ' : '') + 'Se está certo, salve; se não, cancele e confira.';
+  }
   invoicePaidTotal(cardId, ym) {
     return this.state.payments.reduce((a, p) => a + (p.cardId === cardId && p.month === ym ? p.amount : 0), 0);
   }
@@ -3999,6 +4132,11 @@ class Component extends DCLogic {
       f = Object.assign({}, f, { amount: v, calc: false });
     }
     if (!f.amount) return this.toast('Informe um valor.');
+    // aviso antes de mudar o passado (só para lançamento já existente; novo só avisa de fatura quitada, abaixo)
+    if (f.id && !f._paidOk) {
+      const warn = this.editWarning(f);
+      if (warn) return this.ask(warn, () => this.setState(st => ({ form: Object.assign({}, st.form, { _paidOk: true }) }), () => this.submitTx()), 'Salvar mesmo assim');
+    }
     if (f.type === 'transfer') {
       if (!f.accountId || !f.toAccountId) return this.toast('Escolha as duas contas.');
       if (f.accountId === f.toAccountId) return this.toast('As contas precisam ser diferentes.');
@@ -4011,6 +4149,11 @@ class Component extends DCLogic {
         modal: null, form: {}
       }));
       return this.toast(conv ? 'Câmbio registrado · custo médio atualizado.' : (f.id ? 'Transferência atualizada.' : 'Transferência registrada.'));
+    }
+    // aviso antes de mexer no total de uma fatura que já está quitada
+    if (!f.id && !f._paidOk) {
+      const warn = this.paidInvoiceImpact(f);
+      if (warn) return this.ask(warn, () => this.setState(st => ({ form: Object.assign({}, st.form, { _paidOk: true }) }), () => this.submitTx()), 'Salvar mesmo assim');
     }
     if (f.id) {
       const patch = {
@@ -4060,7 +4203,10 @@ class Component extends DCLogic {
     if (!t) return;
     if (this.lockedTx(t)) return this.toast(this.lockedMsg(t));
     const val = t.type === 'transfer' ? this.fmtC(t.amount, this.accCur(t.accountId)) : t.fx ? this.fmtC(t.fx.amount, t.fx.cur) : this.fmt(t.amount);
-    const extra = t.inst ? '\n\nSó a parcela ' + t.inst.n + '/' + t.inst.total + ' será excluída.' : t.subId ? '\n\nSó este mês da assinatura será excluído.' : '';
+    let extra = t.inst ? '\n\nSó a parcela ' + t.inst.n + '/' + t.inst.total + ' será excluída.' : t.subId ? '\n\nSó este mês da assinatura será excluído.' : '';
+    const imp = this.paidInvoiceLines(this.invoiceDelta(t, null))
+      .concat(this.historyImpact({ tx: this.state.transactions.filter(x => x.id !== id) }, { balances: t.date < this.monthStartStr(), since: t.date }));
+    if (imp.length) extra += '\n\nIsto muda valores do passado:\n' + imp.join('\n');
     this.ask('Excluir "' + (t.desc || 'lançamento') + '" de ' + val + ' (' + this.dateBR(t.date) + ')?' + extra, () => {
       this.up(s => ({
         transactions: s.transactions.filter(x => x.id !== id),
@@ -4072,7 +4218,10 @@ class Component extends DCLogic {
   moveTx(id, ym) {
     const tx = this.state.transactions.find(x => x.id === id);
     if (this.lockedTx(tx)) { this.forceUpdate(); return this.toast(this.lockedMsg(tx)); }
-    this.up(s => ({ transactions: s.transactions.map(t => t.id === id ? Object.assign({}, t, { invoiceMonth: ym }) : t) })); this.toast('Movida para ' + this.monthName(ym, false));
+    const go = () => { this.up(s => ({ transactions: s.transactions.map(t => t.id === id ? Object.assign({}, t, { invoiceMonth: ym }) : t) })); this.toast('Movida para ' + this.monthName(ym, false)); };
+    const warn = tx ? this.paidInvoiceImpact({ id: tx.id, type: tx.type, pay: 'card', cardId: tx.cardId, invoiceMonth: ym, amount: tx.amount, date: tx.date }) : '';
+    if (warn) { this.forceUpdate(); return this.ask(warn, go, 'Mover mesmo assim'); }
+    go();
   }
 
   saveAccount() {
@@ -4090,6 +4239,14 @@ class Component extends DCLogic {
     const data = { name: f.name, initial: f.amount, icon: f.icon, color: f.color, currency: cur, rate: rate, initialDate: f.initialDate || null };
     // só grava o campo quando a conta fica FORA do saldo (backups antigos, sem o campo, continuam somando)
     const withFlag = a => { const o = Object.assign({}, a, data); if (f.inTotal === false) o.excludeFromTotal = true; else delete o.excludeFromTotal; return o; };
+    if (f.id && !f._histOk) {
+      const old = this.account(f.id);
+      const changed = Math.abs((Number(old.initial) || 0) - (Number(data.initial) || 0)) >= 0.005 || (old.initialDate || null) !== data.initialDate || (cur !== 'BRL' && (Number(old.rate) || 0) !== (Number(rate) || 0));
+      if (changed) {
+        const lines = this.historyImpact({ acc: this.state.accounts.map(a => a.id === f.id ? withFlag(a) : a) }, { accounts: [f.id] });
+        if (lines.length) return this.ask('Mudar o saldo inicial, a data inicial ou a cotação desta conta muda todo o histórico dela.\n\n' + lines.join('\n') + '\n\nSe está certo, salve.', () => this.setState(st => ({ form: Object.assign({}, st.form, { _histOk: true }) }), () => this.saveAccount()), 'Salvar mesmo assim');
+      }
+    }
     this.up(s => ({
       accounts: f.id
         ? s.accounts.map(a => a.id === f.id ? withFlag(a) : a)
@@ -4138,13 +4295,28 @@ class Component extends DCLogic {
     if (!f.accountId) return this.toast('Escolha a conta de débito.');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date || '')) return this.toast('Informe a data do pagamento.');
     const rec = { id: this.uid(), cardId: cardId, month: ym, amount: f.amount, accountId: f.accountId, date: f.date };
-    const rest = this.invoiceRemaining(cardId, ym, true) - f.amount;
+    const open = this.invoiceRemaining(cardId, ym, true);
+    const rest = open - f.amount;
+    if (Math.abs(rest) >= 0.005 && !f._payOk) {
+      const nm = ((this.card(cardId) || {}).name || 'cartão') + ', fatura de ' + this.monthName(ym, false);
+      const msg = rest > 0
+        ? nm + ': em aberto ' + this.money(open) + ', você está pagando ' + this.money(f.amount) + '.\n\nA fatura vai ficar paga em parte, faltando ' + this.money(rest) + '. As compras dela não ficam travadas até quitar.'
+        : nm + ': em aberto ' + this.money(Math.max(0, open)) + ', você está pagando ' + this.money(f.amount) + '.\n\nSão ' + this.money(-rest) + ' a mais que o aberto: a fatura vai ficar com pagamento maior que o total.';
+      return this.ask(msg + '\n\nSe o valor está certo, confirme.', () => this.setState(st => ({ form: Object.assign({}, st.form, { _payOk: true }) }), () => this.payInvoice()), 'Pagar assim');
+    }
     this.up(st => ({ payments: st.payments.concat([rec]), modal: null, form: {} }));
     this.toast(rest > 0.005 ? 'Pago em parte — restam ' + this.fmt(rest) + ' nesta fatura.' : 'Fatura quitada — saldo da conta atualizado.');
   }
   undoPayment() {
     const s = this.state;
-    this.ask('Desfazer os pagamentos desta fatura? O valor volta para o saldo da conta.', () => {
+    const pays = s.payments.filter(p => p.cardId === s.selectedCardId && p.month === s.refMonth);
+    const total = pays.reduce((a, p) => a + p.amount, 0);
+    const locked = s.transactions.filter(t => t.cardId === s.selectedCardId && t.invoiceMonth === s.refMonth && this.lockedTx(t)).length;
+    const bal = this.historyImpact({ pay: s.payments.filter(p => pays.indexOf(p) < 0) }, { accounts: pays.map(p => p.accountId).filter((v, i, a) => v && a.indexOf(v) === i) });
+    const msg = 'Desfazer ' + (pays.length === 1 ? 'o pagamento' : 'os ' + pays.length + ' pagamentos') + ' da fatura de ' + this.monthName(s.refMonth, false) + ' (' + this.money(total) + ')?'
+      + (bal.length ? '\n\nO valor volta para a conta:\n' + bal.join('\n') : '')
+      + (locked ? '\n\n' + locked + (locked === 1 ? ' compra dessa fatura deixa' : ' compras dessa fatura deixam') + ' de ficar travada' + (locked === 1 ? '' : 's') + ' (valor e exclusão liberados).' : '');
+    this.ask(msg, () => {
       this.up(st => ({ payments: st.payments.filter(p => !(p.cardId === s.selectedCardId && p.month === s.refMonth)), modal: null, form: {} }));
     }, 'Desfazer');
   }
@@ -4237,6 +4409,37 @@ class Component extends DCLogic {
       cardId: f.pay === 'card' ? f.cardId : null, start: f.start, end: null
     };
     const from = f.id ? (f.applyFrom || this.state.refMonth) : sub.start;
+    // aviso: meses já cobrados que serão refeitos e ajustes feitos à mão que serão perdidos
+    if (f.id && !f._subOk) {
+      const old = this.state.subs.find(x => x.id === f.id);
+      if (old) {
+        const effFrom = from > old.start ? from : '0000-00', today = this.todayStr();
+        const inRange = this.state.transactions.filter(t => t.subId === f.id && t.subMonth >= effFrom);
+        const kept = inRange.filter(t => this.lockedTx(t)).length;
+        const affected = inRange.filter(t => !this.lockedTx(t));
+        const nat = t => t.fx ? t.fx.amount : t.amount;
+        const adjusted = affected.filter(t => {
+          const g = this.buildSubTx(old, t.subMonth);
+          return Math.abs(nat(t) - nat(g)) >= 0.005 || t.desc !== g.desc || t.date !== g.date || (t.cardId || null) !== (g.cardId || null)
+            || (t.accountId || null) !== (g.accountId || null) || t.categoryId !== g.categoryId || (t.invoiceMonth || null) !== (g.invoiceMonth || null);
+        }).sort((a, b) => a.subMonth < b.subMonth ? -1 : 1);
+        const past = affected.filter(t => t.date <= today).map(t => t.subMonth).sort();
+        if (past.length || adjusted.length) {
+          const cur = sub.pay === 'account' ? this.accCur(sub.accountId) : 'BRL';
+          const lines = [];
+          if (past.length) lines.push('• ' + past.length + (past.length === 1 ? ' mês já cobrado (' + this.monthName(past[0], false) + ') será refeito' : ' meses já cobrados (de ' + this.monthName(past[0], false) + ' a ' + this.monthName(past[past.length - 1], false) + ') serão refeitos') + ' com os dados novos');
+          if (adjusted.length) {
+            lines.push('• Ajustes feitos à mão que serão desfeitos:');
+            const newDate = m => { const v = m.split('-').map(Number); const last = new Date(v[0], v[1], 0).getDate(); return m + '-' + String(Math.min(Number(sub.day) || 1, last)).padStart(2, '0'); };
+            adjusted.slice(0, 5).forEach(t => lines.push('   – ' + this.monthName(t.subMonth, false) + ': ' + this.dateBR(t.date) + ', ' + this.moneyC(nat(t), t.fx ? t.fx.cur : 'BRL') + (t.desc !== sub.desc ? ' ("' + t.desc + '")' : '')
+              + ' → ' + this.dateBR(newDate(t.subMonth)) + ', ' + this.moneyC(sub.amount, cur)));
+            if (adjusted.length > 5) lines.push('   … e mais ' + (adjusted.length - 5));
+          }
+          if (kept) lines.push('• ' + kept + (kept === 1 ? ' lançamento em fatura paga não muda' : ' lançamentos em faturas pagas não mudam'));
+          return this.ask('Editar "' + old.desc + '" a partir de ' + this.monthName(effFrom > '0000-00' ? effFrom : old.start, false) + '?\n\n' + lines.join('\n') + '\n\nSe quiser manter os ajustes, cancele e escolha um mês depois deles em "Aplicar a partir de".', () => this.setState(st => ({ form: Object.assign({}, st.form, { _subOk: true }) }), () => this.saveSub()), 'Salvar mesmo assim');
+        }
+      }
+    }
     this.setState(st => {
       if (!f.id) return { subs: st.subs.concat([sub]), modal: null, form: {} };
       const old = st.subs.find(x => x.id === f.id);
@@ -4255,8 +4458,23 @@ class Component extends DCLogic {
       return { subs: subs, transactions: tx, modal: null, form: {} };
     }, () => { this.up({ transactions: this.state.transactions }); this.syncSubs(); this.toast(f.id ? 'Alterado a partir de ' + this.monthName(from, false) + '.' : 'Assinatura lançada nos próximos meses.'); });
   }
+  // resumo dos lançamentos de uma assinatura que saem (passados × futuros, e os que ficam por estar em fatura paga)
+  subRemovalSummary(subId, fromYm) {
+    const today = this.todayStr();
+    const list = this.state.transactions.filter(t => t.subId === subId && (!fromYm || t.subMonth >= fromYm));
+    const kept = list.filter(t => this.lockedTx(t));
+    const gone = list.filter(t => !this.lockedTx(t));
+    const past = gone.filter(t => t.date <= today), fut = gone.filter(t => t.date > today);
+    const sum = a => a.reduce((x, t) => x + t.amount, 0);
+    const span = a => { const m = a.map(t => t.subMonth || t.date.slice(0, 7)).sort(); return m.length ? (m[0] === m[m.length - 1] ? this.monthName(m[0], false) : 'de ' + this.monthName(m[0], false) + ' a ' + this.monthName(m[m.length - 1], false)) : ''; };
+    const lines = [];
+    lines.push(past.length ? '• ' + past.length + (past.length === 1 ? ' mês já passado sai' : ' meses já passados saem') + ' do histórico: ' + this.money(sum(past)) + ' (' + span(past) + ')' : '• Nenhum mês passado muda');
+    if (fut.length) lines.push('• ' + fut.length + (fut.length === 1 ? ' mês futuro sai' : ' meses futuros saem') + ' da previsão: ' + this.money(sum(fut)));
+    if (kept.length) lines.push('• ' + kept.length + (kept.length === 1 ? ' está em fatura paga e continua registrado' : ' estão em faturas pagas e continuam registrados'));
+    return lines.join('\n');
+  }
   endSub(sub, fromYm) {
-    this.ask('Encerrar "' + sub.desc + '" a partir de ' + this.monthName(fromYm, false) + '? Os meses anteriores continuam registrados.', () => {
+    this.ask('Encerrar "' + sub.desc + '" a partir de ' + this.monthName(fromYm, false) + '?\n\n' + this.subRemovalSummary(sub.id, fromYm), () => {
       const end = this.addMonths(fromYm, -1);
       if (end < sub.start) return this.delSub(sub, true);
       this.up(st => ({
@@ -4276,7 +4494,7 @@ class Component extends DCLogic {
       this.toast('Assinatura excluída.');
     };
     if (silent) return go();
-    this.ask('Excluir "' + sub.desc + '" e TODOS os lançamentos gerados por ela?', go, 'Excluir');
+    this.ask('Excluir "' + sub.desc + '" e todos os lançamentos gerados por ela?\n\n' + this.subRemovalSummary(sub.id, null), go, 'Excluir');
   }
   resetAll() {
     this.ask('Apagar todos os dados salvos neste navegador?', () => {
@@ -4801,6 +5019,8 @@ class Component extends DCLogic {
       descSeen[k] = true; descList.push(d);
     });
     const typedDesc = (f.desc || '').trim().toLowerCase();
+    // despesa com valor negativo = estorno/reembolso
+    const refundOn = s.modal === 'tx' && f.type === 'expense' && !f.calc && (Number(f.amount) < 0 || /^\s*-/.test(String(f.amountText || '')));
     const descSug = (s.modal === 'tx' && typedDesc.length >= 2)
       ? descList.filter(d => d.toLowerCase().includes(typedDesc) && d.toLowerCase() !== typedDesc).slice(0, 5)
       : [];
@@ -5268,11 +5488,37 @@ class Component extends DCLogic {
         : 'Sem data: o saldo inicial vale desde sempre e todos os lançamentos contam.',
       accountIsForeign: s.modal === 'account' && (f.currency || 'BRL') !== 'BRL',
       rateFieldLabel: 'Cotação (opcional)',
-      calcHint: f.calc ? 'Digite a conta e toque em = (ex.: 10 + 2)' : 'Toque em + − × ÷ para usar a calculadora',
+      calcHint: f.calc ? 'Digite a conta e toque em = (ex.: 10 + 2)'
+        : (refundOn ? 'Estorno/reembolso: valor negativo, abate o gasto da categoria.' : 'Toque em + − × ÷ para usar a calculadora'),
+      calcHintClass: !f.calc && refundOn ? 'text-emerald-600 font-semibold' : 'text-slate-400',
+      showRefundBtn: s.modal === 'tx' && f.type === 'expense',
+      refundOn: refundOn,
+      refundBtnLabel: refundOn ? 'Estorno ativo · tocar para virar gasto normal' : 'Marcar como estorno / reembolso (valor negativo)',
+      refundBtnClass: refundOn ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-600',
+      toggleRefund: e => {
+        this.refocusAmount(e);
+        let v;
+        if (f.calc) {
+          v = this.evalExpr(f.calcText);
+          if (v === null) return this.toast('Termine a conta antes (toque em =).');
+        } else {
+          const t = String(f.amountText || '').trim();
+          // campo vazio: deixa o "-" pronto, é só digitar o valor
+          if (!t || t === '-') return this.setForm({ amount: 0, amountText: t === '-' ? '' : '-' });
+          v = t === 'x' ? f.amount : this.parseNum(t);
+          if (v === null) v = f.amount || 0;
+        }
+        if (!v) return this.setForm({ calc: false, calcText: '', amount: 0, amountText: '-' });
+        this.setForm({ calc: false, calcText: '', amount: -v, amountText: this.fmtNum(-v) });
+      },
       calcOps: ['+', '-', '×', '÷'].map(op => ({
         label: op,
         press: e => {
           this.refocusAmount(e);
+          // "−" com o campo vazio começa um valor negativo ("-20"), em vez de virar a conta "0 - 20"
+          if (op === '-' && !f.calc && !f.amount && !String(f.amountText || '').replace(/-/g, '').trim()) {
+            return this.setForm({ calc: false, calcText: '', amount: 0, amountText: '-' });
+          }
           const cur = f.calc ? (f.calcText || '') : (f.amount ? this.fmtNum(f.amount) : '0');
           this.setForm({ calc: true, calcText: cur + ' ' + (op === '×' ? '*' : op === '÷' ? '/' : op) + ' ' });
         }
@@ -5366,7 +5612,7 @@ class Component extends DCLogic {
       onToAccount: e => this.setForm({ toAccountId: e.target.value }),
       typeExpenseClass: f.type === 'expense' ? segOn : segOff,
       typeIncomeClass: f.type === 'income' ? segOn : segOff,
-      amountColorClass: f.type === 'income' ? 'text-brand-600' : f.type === 'transfer' ? 'text-ink' : 'text-rose-600',
+      amountColorClass: f.type === 'income' ? 'text-brand-600' : f.type === 'transfer' ? 'text-ink' : refundOn ? 'text-emerald-600' : 'text-rose-600',
       onAmount: e => {
         // mesmo padrão com ou sem operador: digita em reais (ex.: 12,50), sem R$ no campo
         const raw = String(e.target.value || '').replace(/×/g, '*').replace(/÷/g, '/').replace(/[^0-9+\-*/.,() ]/g, '');
