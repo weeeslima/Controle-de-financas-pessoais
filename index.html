@@ -2060,27 +2060,20 @@
           </div>
           <div class="rounded-2xl bg-white p-5 border border-black/5">
             <div class="flex items-center gap-2 text-[11px] uppercase tracking-[0.14em] text-slate-400 font-semibold"><i class="fa-solid fa-arrow-right-arrow-left"></i>Balanço do mês</div>
-            <div class="mt-3 text-[10.5px] uppercase tracking-[0.12em] text-slate-500 font-bold">Já aconteceu</div>
-            <div class="mt-1.5 flex flex-col gap-1.5">
-              <span class="text-[20px] leading-none font-extrabold num {{ realInClass }}">{{ realInFmt }}</span>
-              <span class="text-[20px] leading-none font-extrabold num {{ realOutClass }}">{{ realOutFmt }}</span>
+            <div class="mt-2.5 grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl">
+              <button onClick="{{ setViewAccrual }}" class="{{ accrualBtnClass }}">Competência</button>
+              <button onClick="{{ setViewCash }}" class="{{ cashBtnClass }}">Caixa</button>
+            </div>
+            <div class="mt-3 flex flex-col gap-1.5">
+              <span class="text-[20px] leading-none font-extrabold num {{ monthIncomeClass }}">{{ monthIncomeFmt }}</span>
+              <span class="text-[20px] leading-none font-extrabold num {{ monthExpenseClass }}">{{ monthExpenseFmt }}</span>
             </div>
             <div class="mt-3 h-1.5 rounded-full bg-slate-100 overflow-hidden flex">
-              <div class="h-full bg-brand-500" style="width:{{ realBarIn }}"></div>
-              <div class="h-full bg-rose-500" style="width:{{ realBarOut }}"></div>
+              <div class="h-full bg-brand-500" style="width:{{ balanceBarIncome }}"></div>
+              <div class="h-full bg-rose-500" style="width:{{ balanceBarExpense }}"></div>
             </div>
-            <div class="mt-2 text-[12px] text-slate-500">Resultado até agora: <span class="font-bold num {{ realNetClass }}">{{ realNetFmt }}</span></div>
-            <sc-if value="{{ hasPlanned }}" hint-placeholder-val="{{ false }}">
-              <div class="mt-3 rounded-xl bg-amber-50 border border-amber-100 p-3">
-                <div class="text-[10.5px] uppercase tracking-[0.12em] text-amber-700 font-bold">{{ plannedTitle }}</div>
-                <div class="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-bold num">
-                  <span class="text-brand-600">{{ planInFmt }}</span>
-                  <span class="text-rose-600">{{ planOutFmt }}</span>
-                </div>
-                <div class="mt-1.5 text-[12px] text-slate-600">{{ planNetLabel }} <span class="font-bold num {{ planNetClass }}">{{ planNetFmt }}</span></div>
-              </div>
-            </sc-if>
-            <p class="mt-2 text-[11px] text-slate-400 leading-relaxed">Já aconteceu: o que entrou ou saiu da conta e as compras feitas no cartão no mês. {{ plannedNote }}</p>
+            <div class="mt-2 text-[12px] text-slate-400">Resultado: <span class="font-semibold num {{ netClass }}">{{ monthNet }}</span></div>
+            <p class="mt-1.5 text-[11px] text-slate-400 leading-relaxed">{{ balanceViewNote }}</p>
           </div>
         </div>
 
@@ -5164,16 +5157,14 @@ class Component extends DCLogic {
     const cashIn = monthTx.reduce((a, t) => a + (t.type === 'income' && t.pay === 'account' && t.paid ? t.amount : 0), 0);
     const cashOut = this.cashExpenseTx(s.refMonth).reduce((a, t) => a + t.amount, 0);
     const cashView = s.balanceView === 'cash';
-    // balanço do Dashboard: separa o que já aconteceu do que é só previsão
-    // (previsto = lançamento em conta ainda não efetivado: contas/receitas previstas e pendentes)
-    const balToday = this.todayStr();
-    const isPlan = t => (t.pay === 'account' && t.paid === false) || (t.date || '') > balToday;
-    const sumT = (type, plan) => monthTx.reduce((a, t) => a + (t.type === type && isPlan(t) === plan ? t.amount : 0), 0);
-    const realIn = sumT('income', false), realOut = sumT('expense', false);
-    const planIn = sumT('income', true), planOut = sumT('expense', true);
-    const curYm = this.todayStr().slice(0, 7);
-    const shownIn = cashView ? cashIn : income;
-    const shownOut = cashView ? cashOut : expense;
+    // Balanço do mês = mesma regra da aba Relatórios: só o real (sem previsão nem cobrança futura)
+    const realMonthTx = monthTx.filter(t => this.isRealTx(t));
+    const shownIn = cashView
+      ? realMonthTx.reduce((a, t) => a + (t.type === 'income' && t.pay === 'account' && t.paid ? t.amount : 0), 0)
+      : realMonthTx.reduce((a, t) => a + (t.type === 'income' ? t.amount : 0), 0);
+    const shownOut = cashView
+      ? this.cashExpenseTx(s.refMonth).filter(t => this.isRealTx(t)).reduce((a, t) => a + t.amount, 0)
+      : realMonthTx.reduce((a, t) => a + (t.type === 'expense' ? t.amount : 0), 0);
     const totalIE = income + expense;
     const totalBalance = s.accounts.reduce((a, acc) => a + (acc.excludeFromTotal ? 0 : this.accountBalanceBRL(acc.id)), 0);
     const excludedAccs = s.accounts.filter(a => a.excludeFromTotal && !this.isCof(a));
@@ -5517,17 +5508,6 @@ class Component extends DCLogic {
       excludedNote: excludedAccs.length ? 'Fora do saldo: ' + excludedAccs.map(a => this.accName(a)).join(', ') : '',
       openInvoices: this.money(openInv),
       openInvoicesAll: this.money(openInv),
-      realInFmt: (realIn >= 0 ? '+ ' : '- ') + this.money(Math.abs(realIn)), realInClass: realIn >= 0 ? 'text-brand-600' : 'text-rose-600',
-      realOutFmt: (realOut >= 0 ? '- ' : '+ ') + this.money(Math.abs(realOut)), realOutClass: realOut >= 0 ? 'text-rose-600' : 'text-emerald-600',
-      realBarIn: (() => { const a = Math.max(0, realIn), b = Math.max(0, realOut); return ((a + b) ? (a / (a + b)) * 100 : 0).toFixed(1) + '%'; })(),
-      realBarOut: (() => { const a = Math.max(0, realIn), b = Math.max(0, realOut); return ((a + b) ? (b / (a + b)) * 100 : 0).toFixed(1) + '%'; })(),
-      realNetFmt: this.moneyS(realIn - realOut), realNetClass: realIn - realOut >= 0 ? 'text-brand-600' : 'text-rose-600',
-      hasPlanned: planIn !== 0 || planOut !== 0,
-      plannedTitle: s.refMonth < curYm ? 'Ficou sem confirmar' : 'Ainda previsto no mês',
-      planInFmt: '+ ' + this.money(planIn), planOutFmt: '- ' + this.money(planOut),
-      planNetLabel: s.refMonth < curYm ? 'Se tudo tiver acontecido, o mês fecha em' : 'Se tudo acontecer, o mês fecha em',
-      planNetFmt: this.moneyS(realIn - realOut + planIn - planOut), planNetClass: realIn - realOut + planIn - planOut >= 0 ? 'text-brand-600' : 'text-rose-600',
-      plannedNote: planIn !== 0 || planOut !== 0 ? 'Previsto: o que você ainda não confirmou e o que tem data daqui para a frente (como assinaturas no cartão); não entra no "até agora".' : '',
       monthIncome: this.money(shownIn), monthExpense: this.money(shownOut),
       // sinal único: despesas líquidas negativas (mais estorno que gasto) aparecem como entrada verde
       monthIncomeFmt: (shownIn >= 0 ? '+ ' : '- ') + this.money(Math.abs(shownIn)), monthIncomeClass: shownIn >= 0 ? 'text-brand-600' : 'text-rose-600',
