@@ -2057,8 +2057,11 @@
           <div class="rounded-2xl bg-brand-900 text-white p-5">
             <div class="flex items-center gap-2 text-[11px] uppercase tracking-[0.14em] text-brand-300 font-semibold"><i class="fa-solid fa-wallet"></i>Saldo atual das contas</div>
             <div class="mt-3 text-[30px] leading-none font-extrabold num [overflow-wrap:anywhere]">{{ totalBalance }}</div>
-            <sc-if value="{{ hasExcludedAccs }}" hint-placeholder-val="{{ false }}">
-              <div class="mt-2 text-[11px] text-white/60 leading-snug">{{ excludedNote }}</div>
+            <sc-if value="{{ hasCofrinhos }}" hint-placeholder-val="{{ false }}">
+              <div class="mt-3 pt-3 border-t border-white/10 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2 text-[12px] text-white/70"><i class="fa-solid fa-piggy-bank text-[11px] text-brand-300"></i>Guardado em cofrinhos</div>
+                <div class="text-[15px] font-bold num [overflow-wrap:anywhere] text-right">{{ cofTotalFmt }}</div>
+              </div>
             </sc-if>
           </div>
           <div class="rounded-2xl bg-white p-5 border border-black/5">
@@ -2252,6 +2255,39 @@
             </div>
           </sc-for>
         </div>
+        <sc-if value="{{ hasCofrinhos }}" hint-placeholder-val="{{ false }}">
+          <div class="mt-8 flex flex-wrap items-end justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-[11px] uppercase tracking-[0.14em] text-slate-400 font-semibold flex items-center gap-1.5"><i class="fa-solid fa-piggy-bank"></i>Cofrinhos</div>
+              <div class="text-[22px] font-extrabold num [overflow-wrap:anywhere]">{{ cofTotalFmt }}</div>
+              <div class="text-[11px] text-slate-400 leading-snug">Dinheiro guardado para objetivos · fora do saldo do dia a dia</div>
+            </div>
+          </div>
+          <div class="mt-3 grid gap-3 sm:grid-cols-2">
+            <sc-for list="{{ cofrinhosView }}" as="a" hint-placeholder-count="2">
+              <div class="rounded-2xl bg-white border border-black/5 p-5">
+                <div class="flex items-start gap-3">
+                  <div class="w-10 h-10 rounded-xl grid place-items-center" style="background:{{ a.tint }}"><i class="fa-solid {{ a.icon }}" style="color:{{ a.color }}"></i></div>
+                  <div class="min-w-0">
+                    <div class="text-[14px] font-bold [overflow-wrap:anywhere]">{{ a.name }}</div>
+                    <div class="text-[11.5px] text-slate-400">{{ a.txCountLabel }}</div>
+                    <span class="mt-1 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold bg-sky-50 text-sky-800 ring-1 ring-sky-200"><i class="fa-solid fa-piggy-bank text-[9px]"></i>Cofrinho</span>
+                  </div>
+                  <div class="ml-auto flex gap-1">
+                    <button onClick="{{ a.edit }}" class="w-10 h-10 rounded-xl grid place-items-center text-slate-400 active:bg-slate-100"><i class="fa-solid fa-pen text-xs"></i></button>
+                    <button onClick="{{ a.del }}" class="w-10 h-10 rounded-xl grid place-items-center text-slate-300 active:text-rose-500 active:bg-rose-50"><i class="fa-solid fa-trash text-xs"></i></button>
+                  </div>
+                </div>
+                <div class="mt-4 text-[24px] font-extrabold num {{ a.balanceClass }} [overflow-wrap:anywhere]">{{ a.balanceFmt }}</div>
+                <div class="mt-1 text-[11.5px] text-slate-400">{{ a.yieldLine }}</div>
+                <div class="mt-3 grid grid-cols-2 gap-2">
+                  <button onClick="{{ a.updateYield }}" class="h-11 rounded-xl bg-emerald-50 text-[12.5px] font-semibold text-emerald-700 flex items-center justify-center gap-1.5 active:bg-emerald-100"><i class="fa-solid fa-arrow-trend-up text-[12px]"></i>Atualizar rendimento</button>
+                  <button onClick="{{ a.statement }}" class="h-11 rounded-xl bg-slate-50 text-[12.5px] font-semibold text-brand-600 flex items-center justify-center gap-1.5 active:bg-slate-100"><i class="fa-solid fa-receipt text-[12px]"></i>Ver extrato</button>
+                </div>
+              </div>
+            </sc-for>
+          </div>
+        </sc-if>
       </sc-if>
 
       <sc-if value="{{ isCards }}" hint-placeholder-val="{{ false }}">
@@ -3043,6 +3079,14 @@
               <input onChange="{{ onInitialDate }}" value="{{ form.initialDate }}" type="date" class="mt-1 w-full h-12 rounded-xl border-slate-200 text-[14px]" />
               <p class="mt-1.5 text-[11.5px] text-slate-400 leading-relaxed">{{ initialDateHint }}</p>
             </div>
+            <label class="flex items-start gap-2.5 rounded-xl bg-sky-50 p-3">
+              <input onChange="{{ onIsCof }}" checked="{{ formIsCof }}" type="checkbox" class="mt-0.5 w-5 h-5 rounded-md border-slate-300 text-brand-600 shrink-0" />
+              <span class="min-w-0">
+                <span class="block text-[13px] font-semibold text-slate-700">É um cofrinho (dinheiro guardado)</span>
+                <span class="block text-[11.5px] text-slate-500 leading-snug">Caixinha do banco para um objetivo (parcela do apto, reforma, viagem). Fica num bloco separado na aba Contas, fora do saldo do dia a dia, com o botão "Atualizar rendimento". Guardar e tirar dinheiro: sempre por Transferência.</span>
+              </span>
+            </label>
+            <sc-if value="{{ showInTotalOpt }}" hint-placeholder-val="{{ true }}">
             <label class="flex items-start gap-2.5 rounded-xl bg-slate-50 p-3">
               <input onChange="{{ onInTotal }}" checked="{{ formInTotal }}" type="checkbox" class="mt-0.5 w-5 h-5 rounded-md border-slate-300 text-brand-600 shrink-0" />
               <span class="min-w-0">
@@ -3050,6 +3094,7 @@
                 <span class="block text-[11.5px] text-slate-500 leading-snug">Desmarque para dinheiro que não dá para usar no dia a dia (ex.: conta em dólar). A conta continua com saldo e extrato, mas fica fora do saldo do Início, do total da aba Contas e do Fluxo diário.</span>
               </span>
             </label>
+            </sc-if>
             <div>
               <span class="text-[11px] uppercase tracking-[0.12em] text-slate-400 font-semibold">Cor</span>
               <div class="mt-2 flex flex-wrap gap-2">
@@ -3292,6 +3337,26 @@
           </div>
         </sc-if>
 
+        <sc-if value="{{ isYieldModal }}" hint-placeholder-val="{{ false }}">
+          <div class="flex flex-col gap-4">
+            <div class="rounded-2xl bg-slate-50 p-4">
+              <div class="text-[11px] uppercase tracking-[0.12em] text-slate-400 font-semibold">Saldo no app</div>
+              <div class="text-[24px] font-extrabold num mt-1 [overflow-wrap:anywhere]">{{ yieldBalFmt }}</div>
+              <div class="text-[11.5px] text-slate-500 leading-snug">{{ yieldRefLine }}</div>
+            </div>
+            <label class="block">
+              <span class="text-[11px] uppercase tracking-[0.12em] text-slate-400 font-semibold">Rendimento bruto que o banco mostra hoje</span>
+              <input onInput="{{ onAmount }}" onBlur="{{ onAmountBlur }}" value="{{ amountDisplay }}" inputmode="decimal" autocomplete="off" placeholder="0,00" class="mt-1 w-full h-12 rounded-xl border-slate-200 text-[18px] font-bold num text-right placeholder:text-slate-300" />
+              <span class="mt-1.5 block text-[11.5px] text-slate-400 leading-snug">É o total acumulado ("Rendimento bruto" no app do banco). O app lança só a diferença desde a última atualização.</span>
+            </label>
+            <label class="block">
+              <span class="text-[11px] uppercase tracking-[0.12em] text-slate-400 font-semibold">Data</span>
+              <input onChange="{{ onPayDate }}" value="{{ form.date }}" type="date" class="mt-1 w-full h-12 rounded-xl border-slate-200 text-[13.5px]" />
+            </label>
+            <div class="rounded-xl p-3 text-[12.5px] font-semibold leading-snug {{ yieldPreviewClass }}">{{ yieldPreview }}</div>
+            <button onClick="{{ saveYield }}" class="h-12 rounded-2xl bg-brand-600 text-white text-[14px] font-bold">Salvar</button>
+          </div>
+        </sc-if>
         <sc-if value="{{ isPayModal }}" hint-placeholder-val="{{ false }}">
           <div class="flex flex-col gap-4">
             <div class="rounded-2xl bg-slate-50 p-4">
@@ -3854,6 +3919,46 @@ class Component extends DCLogic {
     return d;
   }
 
+  /* ---------- cofrinhos ---------- */
+  isCof(a) { return !!a && a.kind === 'cofrinho'; }
+  yieldCategory() { return this.state.categories.find(c => c.type === 'income' && this.norm(c.name).indexOf('rendimento') === 0); }
+  // referência do rendimento bruto: o último valor informado; sem ele, a soma das receitas de Rendimento da conta
+  yieldRefOf(a) {
+    if (a && a.yieldRef && a.yieldRef.value != null) return Number(a.yieldRef.value) || 0;
+    const c = this.yieldCategory();
+    return this.r2(this.state.transactions.filter(t => t.accountId === (a && a.id) && t.type === 'income' && c && t.categoryId === c.id).reduce((x, t) => x + t.amount, 0));
+  }
+  openYield(a) { this.setState({ modal: 'yield', form: { accountId: a.id, amount: 0, amountText: '', date: this.todayStr() } }); }
+  yieldPlan(f) {
+    const a = this.account(f.accountId);
+    const ref = this.yieldRefOf(a);
+    const v = f.calc ? this.evalExpr(f.calcText) : (String(f.amountText || '').trim() ? Number(f.amount) : null);
+    const refLine = 'Último rendimento bruto: ' + this.money(ref) + (a && a.yieldRef && a.yieldRef.date ? ' (em ' + this.dateFull(a.yieldRef.date) + ')' : '');
+    if (v === null || isNaN(v)) return { ref: ref, diff: null, refLine: refLine, preview: 'Digite o rendimento bruto que aparece no banco.', cls: 'bg-slate-50 text-slate-500' };
+    const diff = this.r2(v - ref);
+    if (Math.abs(diff) < 0.005) return { ref: ref, v: v, diff: 0, refLine: refLine, preview: 'Igual ao último: nada para lançar, só atualiza a data.', cls: 'bg-slate-50 text-slate-600' };
+    if (diff > 0) return { ref: ref, v: v, diff: diff, refLine: refLine, preview: 'Vai lançar receita de ' + this.money(diff) + ' em Rendimento, neste cofrinho.', cls: 'bg-emerald-50 text-emerald-700' };
+    return { ref: ref, v: v, diff: diff, refLine: refLine, preview: 'O rendimento bruto caiu ' + this.money(-diff) + '. Isso costuma acontecer depois de um resgate: o app só atualiza a referência, sem lançar nada.', cls: 'bg-amber-50 text-amber-800' };
+  }
+  saveYield() {
+    const s = this.state, f = s.form, a = this.account(f.accountId);
+    if (!a) return;
+    const plan = this.yieldPlan(f);
+    if (plan.diff === null) return this.toast('Digite o rendimento bruto.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date || '')) return this.toast('Informe a data.');
+    let cat = this.yieldCategory();
+    const newCat = cat ? null : { id: this.uid(), name: 'Rendimento', type: 'income', icon: 'fa-arrow-trend-up', color: '#16a34a' };
+    if (newCat) cat = newCat;
+    const ref = { value: this.r2(plan.v), date: f.date };
+    this.up(st => ({
+      categories: newCat ? st.categories.concat([newCat]) : st.categories,
+      accounts: st.accounts.map(x => x.id === a.id ? Object.assign({}, x, { yieldRef: ref }) : x),
+      transactions: plan.diff > 0 ? st.transactions.concat([{ id: this.uid(), type: 'income', desc: 'Rendimento', date: f.date, categoryId: cat.id, pay: 'account', accountId: a.id, paid: true, amount: plan.diff, fx: null }]) : st.transactions,
+      modal: null, form: {}
+    }));
+    this.toast(plan.diff > 0 ? 'Rendimento de ' + this.fmt(plan.diff) + ' lançado.' : 'Referência atualizada.');
+  }
+
   /* ---------- avisos: o que uma mudança afeta no passado ---------- */
   monthStartStr() { return this.todayStr().slice(0, 7) + '-01'; }
   // saldo de hoje de uma conta num conjunto hipotético de dados (mesma regra do accountBalance)
@@ -4088,7 +4193,7 @@ class Component extends DCLogic {
       modal: 'account',
       form: acc
         ? { id: acc.id, name: acc.name, amount: acc.initial, amountText: acc.initial ? 'x' : '', icon: acc.icon, color: acc.color, initialDate: acc.initialDate || '',
-            currency: acc.currency || 'BRL', rate: acc.rate || null, rateText: acc.rate ? String(acc.rate).replace('.', ',') : '', inTotal: !acc.excludeFromTotal }
+            currency: acc.currency || 'BRL', rate: acc.rate || null, rateText: acc.rate ? String(acc.rate).replace('.', ',') : '', inTotal: !acc.excludeFromTotal, isCof: acc.kind === 'cofrinho' }
         : { name: '', amount: 0, amountText: '', icon: 'fa-building-columns', color: '#4a45e0', currency: 'BRL', rate: null, rateText: '', initialDate: this.todayStr(), inTotal: true }
     });
   }
@@ -4238,7 +4343,13 @@ class Component extends DCLogic {
     }
     const data = { name: f.name, initial: f.amount, icon: f.icon, color: f.color, currency: cur, rate: rate, initialDate: f.initialDate || null };
     // só grava o campo quando a conta fica FORA do saldo (backups antigos, sem o campo, continuam somando)
-    const withFlag = a => { const o = Object.assign({}, a, data); if (f.inTotal === false) o.excludeFromTotal = true; else delete o.excludeFromTotal; return o; };
+    // cofrinho: grava kind e fica sempre fora do saldo do dia a dia (versões antigas do app só enxergam o "fora do saldo")
+    const withFlag = a => {
+      const o = Object.assign({}, a, data);
+      if (f.isCof) { o.kind = 'cofrinho'; o.excludeFromTotal = true; }
+      else { delete o.kind; if (f.inTotal === false) o.excludeFromTotal = true; else delete o.excludeFromTotal; }
+      return o;
+    };
     if (f.id && !f._histOk) {
       const old = this.account(f.id);
       const changed = Math.abs((Number(old.initial) || 0) - (Number(data.initial) || 0)) >= 0.005 || (old.initialDate || null) !== data.initialDate || (cur !== 'BRL' && (Number(old.rate) || 0) !== (Number(rate) || 0));
@@ -4891,7 +5002,10 @@ class Component extends DCLogic {
     const shownOut = cashView ? cashOut : expense;
     const totalIE = income + expense;
     const totalBalance = s.accounts.reduce((a, acc) => a + (acc.excludeFromTotal ? 0 : this.accountBalanceBRL(acc.id)), 0);
-    const excludedAccs = s.accounts.filter(a => a.excludeFromTotal);
+    const excludedAccs = s.accounts.filter(a => a.excludeFromTotal && !this.isCof(a));
+    const cofAccs = s.accounts.filter(a => this.isCof(a));
+    const cofTotal = cofAccs.reduce((x, a) => x + this.accountBalanceBRL(a.id), 0);
+    const yieldInfo = s.modal === 'yield' ? this.yieldPlan(f) : {};
 
     const openInv = s.cards.reduce((a, c) => a + Math.max(0, this.invoiceRemaining(c.id, s.refMonth, true)), 0);
 
@@ -5217,6 +5331,8 @@ class Component extends DCLogic {
 
       totalBalance: this.money(totalBalance),
       hasExcludedAccs: excludedAccs.length > 0,
+      hasCofrinhos: cofAccs.length > 0,
+      cofTotalFmt: this.money(cofTotal),
       excludedNote: excludedAccs.length ? 'Fora do saldo: ' + excludedAccs.map(a => this.accName(a)).join(', ') : '',
       openInvoices: this.money(openInv),
       openInvoicesAll: this.money(openInv),
@@ -5283,7 +5399,7 @@ class Component extends DCLogic {
       flowMinClass: flowMin && flowMin.balance < 0 ? 'text-rose-600' : flowMin && flowMin.balance < 300 ? 'text-orange-600' : 'text-ink',
       flowMinDayLabel: flowMin && flowMin.day ? 'dia ' + flowMin.day + ' de ' + this.monthName(s.refMonth, true).toLowerCase().split(' de ')[0] : '—',
 
-      accountsView: s.accounts.map(a => {
+      accountsView: s.accounts.filter(a => !this.isCof(a)).map(a => {
         const bal = this.accountBalance(a.id);
         const cur = a.currency || 'BRL';
         return {
@@ -5299,6 +5415,21 @@ class Component extends DCLogic {
             ? '≈ ' + this.money(bal * this.accRate(a.id)) + ' · custo médio 1 ' + cur + ' = ' + this.rateLabel(this.accRate(a.id))
             : 'Custo médio definido na primeira conversão · fora do saldo em reais até lá',
           txCountLabel: s.transactions.filter(t => t.accountId === a.id).length + ' lançamentos',
+          edit: () => this.openAccount(a), del: () => this.delAccount(a.id)
+        };
+      }),
+      cofrinhosView: cofAccs.map(a => {
+        const bal = this.accountBalance(a.id);
+        const ref = this.yieldRefOf(a);
+        return {
+          name: a.name, icon: a.icon, color: a.color, tint: this.tint(a.color),
+          balanceFmt: this.money(bal), balanceClass: bal < 0 ? 'text-rose-600' : 'text-ink',
+          yieldLine: a.yieldRef && a.yieldRef.date
+            ? 'Rendimento bruto ' + this.money(ref) + ' · atualizado em ' + this.dateFull(a.yieldRef.date)
+            : 'Rendimento lançado: ' + this.money(ref),
+          txCountLabel: s.transactions.filter(t => t.accountId === a.id || t.toAccountId === a.id).length + ' lançamentos',
+          updateYield: () => this.openYield(a),
+          statement: () => this.setState({ modal: 'statement', form: { accountId: a.id, period: '30' } }),
           edit: () => this.openAccount(a), del: () => this.delAccount(a.id)
         };
       }),
@@ -5592,7 +5723,8 @@ class Component extends DCLogic {
         : s.modal === 'tx' && f.locked ? 'Compra em fatura paga'
         : s.modal === 'sub' ? (f.id ? 'Editar assinatura' : 'Nova assinatura')
         : s.modal === 'tx' ? (f.id ? 'Editar lançamento' : (f.type === 'income' ? 'Nova receita' : f.type === 'transfer' ? 'Nova transferência' : 'Nova despesa'))
-        : s.modal === 'account' ? (f.id ? 'Editar conta' : 'Nova conta')
+        : s.modal === 'account' ? (f.id ? (f.isCof ? 'Editar cofrinho' : 'Editar conta') : 'Nova conta')
+        : s.modal === 'yield' ? 'Atualizar rendimento · ' + ((this.account(f.accountId) || {}).name || '')
         : s.modal === 'card' ? (f.id ? 'Editar cartão' : 'Novo cartão')
         : s.modal === 'cat' ? (f.id ? 'Editar categoria' : 'Nova categoria') : 'Pagamento de fatura',
       form: f,
@@ -5640,6 +5772,15 @@ class Component extends DCLogic {
       onPayDate: e => this.setForm({ date: e.target.value }),
       onPaid: e => this.setForm({ paid: e.target.checked }),
       onInTotal: e => this.setForm({ inTotal: e.target.checked }),
+      onIsCof: e => this.setForm({ isCof: e.target.checked, icon: e.target.checked && (!f.icon || f.icon === 'fa-building-columns') ? 'fa-piggy-bank' : f.icon }),
+      formIsCof: !!f.isCof,
+      showInTotalOpt: !f.isCof,
+      isYieldModal: s.modal === 'yield',
+      yieldBalFmt: s.modal === 'yield' ? this.money(this.accountBalance(f.accountId)) : '',
+      yieldRefLine: s.modal === 'yield' ? yieldInfo.refLine : '',
+      yieldPreview: s.modal === 'yield' ? yieldInfo.preview : '',
+      yieldPreviewClass: s.modal === 'yield' ? yieldInfo.cls : '',
+      saveYield: () => this.saveYield(),
       formInTotal: f.inTotal !== false,
       onCard: e => {
         const id = e.target.value;
