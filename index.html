@@ -5092,10 +5092,17 @@ class Component extends DCLogic {
     });
   }
   /* caixa: despesa em conta pela data; despesa no cartão no mês da fatura (cada parcela no seu mês) */
-  /* relatórios: só o que é real. Fica de fora o previsto (conta/receita em conta ainda não confirmada)
-     e tudo com data depois de hoje (ex.: assinaturas dos próximos meses). Compra já feita no cartão é real,
-     inclusive as parcelas que caem em faturas futuras. */
-  isRealTx(t) { return !(t.pay === 'account' && t.paid === false) && (t.date || '') <= this.todayStr(); }
+  /* relatórios e Balanço do mês: só o que é real. Fica de fora o previsto (conta/receita em conta ainda não
+     confirmada) e o que tem data depois de hoje. Compra já feita no cartão é real, inclusive as parcelas que
+     caem em faturas futuras. Assinatura no cartão conta assim que entra na fatura aberta do cartão
+     (a que fecha no próximo fechamento), mesmo que a data da cobrança ainda não tenha chegado. */
+  isRealTx(t) {
+    if (t.pay === 'card' && t.subId && t.invoiceMonth) {
+      const c = this.card(t.cardId);
+      return !!c && t.invoiceMonth <= this.invoiceMonthFor(this.todayStr(), c);
+    }
+    return !(t.pay === 'account' && t.paid === false) && (t.date || '') <= this.todayStr();
+  }
   cashExpenseTx(ym) {
     return this.state.transactions.filter(t => t.type === 'expense' &&
       (t.pay === 'card' ? t.invoiceMonth === ym : (t.date || '').slice(0, 7) === ym));
@@ -5518,8 +5525,8 @@ class Component extends DCLogic {
       accrualBtnClass: !cashView ? 'h-9 rounded-lg text-[12px] font-bold bg-white shadow-sm text-ink' : 'h-9 rounded-lg text-[12px] font-semibold text-slate-500',
       cashBtnClass: cashView ? 'h-9 rounded-lg text-[12px] font-bold bg-white shadow-sm text-ink' : 'h-9 rounded-lg text-[12px] font-semibold text-slate-500',
       balanceViewNote: cashView
-        ? 'Caixa: o mês em que o dinheiro sai ou entra. Na conta, pela data; no cartão, no mês da fatura (cada parcela no seu mês). Não entra previsão nem assinatura que ainda não foi cobrada.'
-        : 'Competência: receitas e gastos do mês em que aconteceram. Compra no cartão conta no mês da compra, com o valor cheio. Não entra previsão nem assinatura que ainda não foi cobrada.',
+        ? 'Caixa: o mês em que o dinheiro sai ou entra. Na conta, pela data; no cartão, no mês da fatura (cada parcela no seu mês). Não entra previsão; assinatura no cartão entra quando aparece na fatura aberta.'
+        : 'Competência: receitas e gastos do mês em que aconteceram. Compra no cartão conta no mês da compra, com o valor cheio. Não entra previsão; assinatura no cartão entra quando aparece na fatura aberta.',
       balanceBarIncome: (() => { const a = Math.max(0, shownIn), b = Math.max(0, shownOut); return ((a + b) ? (a / (a + b)) * 100 : 50).toFixed(1) + '%'; })(),
       balanceBarExpense: (() => { const a = Math.max(0, shownIn), b = Math.max(0, shownOut); return ((a + b) ? (b / (a + b)) * 100 : 50).toFixed(1) + '%'; })(),
       recentTx: recent, hasRecent: recent.length > 0, noRecent: recent.length === 0,
