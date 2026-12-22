@@ -2167,6 +2167,26 @@
           </div>
         </div>
 
+        <sc-if value="{{ hasToConfirm }}" hint-placeholder-val="{{ false }}">
+          <div class="mt-4 rounded-2xl bg-white border border-black/5 overflow-hidden">
+            <div class="px-4 sm:px-5 py-3.5 border-b border-black/5">
+              <h2 class="text-[12.5px] font-bold uppercase tracking-[0.12em] text-slate-400">A confirmar</h2>
+              <p class="mt-0.5 text-[11.5px] text-slate-400">Previstas atrasadas ou que vencem nos próximos 7 dias</p>
+            </div>
+            <ul class="divide-y divide-black/5">
+              <sc-for list="{{ toConfirm }}" as="t" hint-placeholder-count="2">
+                <li class="px-4 sm:px-5 py-3 flex items-center gap-3">
+                  <div class="min-w-0 flex-1">
+                    <div class="text-[13.5px] font-bold [overflow-wrap:anywhere]">{{ t.desc }}</div>
+                    <div class="text-[11.5px] num {{ t.whenClass }}">{{ t.when }}</div>
+                    <div class="text-[13px] font-bold num {{ t.amountClass }}">{{ t.amountFmt }}</div>
+                  </div>
+                  <button onClick="{{ t.confirm }}" class="h-11 px-4 rounded-xl bg-emerald-50 text-emerald-700 text-[12.5px] font-semibold shrink-0 active:bg-emerald-100">Confirmar</button>
+                </li>
+              </sc-for>
+            </ul>
+          </div>
+        </sc-if>
         <div class="mt-4 rounded-2xl bg-white border border-black/5 overflow-hidden">
           <div class="px-4 sm:px-5 py-3.5 border-b border-black/5 flex items-center gap-3">
             <h2 class="text-[12.5px] font-bold uppercase tracking-[0.12em] text-slate-400">Dia a dia</h2>
@@ -2211,7 +2231,7 @@
             </sc-for>
           </ul>
         </div>
-        <p class="mt-3 text-[11.5px] text-slate-400 leading-relaxed">{{ flowHiddenNote }} Toque num dia para ver os lançamentos. A fatura é debitada no dia do vencimento; o fechamento aparece só como aviso. Lançamentos pendentes entram na projeção.</p>
+        <p class="mt-3 text-[11.5px] text-slate-400 leading-relaxed">{{ flowHiddenNote }} Toque num dia para ver os lançamentos. A fatura é debitada no dia do vencimento; o fechamento aparece só como aviso. Contas e receitas previstas entram na projeção, mas só mudam o saldo da conta depois de confirmadas.</p>
       </sc-if>
 
       <sc-if value="{{ isAccounts }}" hint-placeholder-val="{{ false }}">
@@ -2555,15 +2575,20 @@
       <sc-if value="{{ isSubs }}" hint-placeholder-val="{{ false }}">
         <div class="flex items-center justify-between gap-3">
           <div class="min-w-0">
-            <div class="text-[11px] uppercase tracking-[0.14em] text-slate-400 font-semibold">Assinaturas em {{ subsMonthLabel }}</div>
+            <div class="text-[11px] uppercase tracking-[0.14em] text-slate-400 font-semibold">Assinaturas e contas fixas em {{ subsMonthLabel }}</div>
             <div class="text-[26px] font-extrabold num leading-tight [overflow-wrap:anywhere]">{{ subsTotalFmt }}</div>
             <div class="text-[11.5px] text-slate-400">{{ subsCountLabel }}</div>
+            <div class="text-[11.5px] font-semibold text-brand-600">{{ subsIncomeLabel }}</div>
           </div>
           <button onClick="{{ openNewSub }}" class="h-11 px-4 rounded-xl bg-brand-600 text-white text-[13px] font-semibold flex items-center gap-2 shrink-0 whitespace-nowrap"><i class="fa-solid fa-plus text-xs"></i>Nova</button>
         </div>
         <sc-if value="{{ hasSubs }}" hint-placeholder-val="{{ true }}">
           <div class="mt-4 flex flex-col gap-3">
             <sc-for list="{{ subsView }}" as="sub" hint-placeholder-count="2">
+              <div>
+              <sc-if value="{{ sub.showGroup }}" hint-placeholder-val="{{ false }}">
+                <h2 class="mb-2 mt-3 text-[12px] font-bold uppercase tracking-[0.12em] text-slate-400">{{ sub.groupLabel }}</h2>
+              </sc-if>
               <div class="rounded-2xl bg-white border border-black/5 p-4 sm:p-5">
                 <div class="flex items-center gap-3">
                   <div class="w-10 h-10 rounded-xl grid place-items-center shrink-0" style="background:{{ sub.tint }}"><i class="fa-solid {{ sub.icon }} text-[14px]" style="color:{{ sub.color }}"></i></div>
@@ -2578,11 +2603,15 @@
                   </div>
                 </div>
                 <div class="mt-3 flex flex-wrap gap-2">
+                  <sc-if value="{{ sub.canConfirm }}" hint-placeholder-val="{{ false }}">
+                    <button onClick="{{ sub.confirm }}" class="h-10 px-3 rounded-xl bg-emerald-50 text-[12px] font-semibold text-emerald-700 active:bg-emerald-100">{{ sub.confirmLabel }}</button>
+                  </sc-if>
                   <button onClick="{{ sub.editMonth }}" class="h-10 px-3 rounded-xl bg-slate-100 text-[12px] font-semibold text-slate-600">Ajustar este mês</button>
                   <button onClick="{{ sub.edit }}" class="h-10 px-3 rounded-xl bg-slate-100 text-[12px] font-semibold text-slate-600">Editar daqui pra frente</button>
                   <button onClick="{{ sub.end }}" class="h-10 px-3 rounded-xl bg-amber-50 text-[12px] font-semibold text-amber-700">Encerrar neste mês</button>
                   <button onClick="{{ sub.del }}" class="h-10 px-3 rounded-xl bg-rose-50 text-[12px] font-semibold text-rose-600">Excluir tudo</button>
                 </div>
+              </div>
               </div>
             </sc-for>
           </div>
@@ -3206,15 +3235,46 @@
           </div>
         </sc-if>
 
+        <sc-if value="{{ isConfirmModal }}" hint-placeholder-val="{{ false }}">
+          <div class="flex flex-col gap-4">
+            <div class="rounded-2xl bg-slate-50 p-4">
+              <div class="text-[14px] font-bold [overflow-wrap:anywhere]">{{ cfDesc }}</div>
+              <div class="text-[12px] text-slate-500 num">{{ cfInfo }}</div>
+            </div>
+            <label class="block">
+              <span class="text-[11px] uppercase tracking-[0.12em] text-slate-400 font-semibold">Valor real</span>
+              <input onInput="{{ onAmount }}" onBlur="{{ onAmountBlur }}" value="{{ amountDisplay }}" inputmode="decimal" autocomplete="off" placeholder="0,00" class="mt-1 w-full h-14 rounded-2xl border-slate-200 text-[24px] font-extrabold num text-right placeholder:text-slate-300" />
+            </label>
+            <label class="block">
+              <span class="text-[11px] uppercase tracking-[0.12em] text-slate-400 font-semibold">{{ cfDateLabel }}</span>
+              <input onChange="{{ onPayDate }}" value="{{ form.date }}" type="date" class="mt-1 w-full h-12 rounded-xl border-slate-200 text-[13.5px]" />
+            </label>
+            <label class="block">
+              <span class="text-[11px] uppercase tracking-[0.12em] text-slate-400 font-semibold">Conta</span>
+              <select onChange="{{ onAccount }}" value="{{ form.accountId }}" class="mt-1 w-full h-12 rounded-xl border-slate-200 text-[13.5px]">
+                <sc-for list="{{ cfAccounts }}" as="a" hint-placeholder-count="2">
+                  <option value="{{ a.id }}">{{ a.name }}</option>
+                </sc-for>
+              </select>
+            </label>
+            <button onClick="{{ saveConfirm }}" class="h-12 rounded-2xl bg-brand-600 text-white text-[14px] font-bold">{{ cfButton }}</button>
+          </div>
+        </sc-if>
         <sc-if value="{{ isSubModal }}" hint-placeholder-val="{{ false }}">
           <div class="flex flex-col gap-4">
+            <sc-if value="{{ subIsNew }}" hint-placeholder-val="{{ false }}">
+              <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-2xl">
+                <button onClick="{{ setSubExpense }}" class="{{ subExpenseClass }}">Despesa</button>
+                <button onClick="{{ setSubIncome }}" class="{{ subIncomeClass }}">Receita</button>
+              </div>
+            </sc-if>
             <label class="block">
-              <span class="text-[11px] uppercase tracking-[0.12em] text-slate-400 font-semibold">Serviço</span>
-              <input onInput="{{ onDesc }}" value="{{ form.desc }}" placeholder="Ex.: YouTube Premium" class="mt-1 w-full h-12 rounded-xl border-slate-200 text-[14px]" />
+              <span class="text-[11px] uppercase tracking-[0.12em] text-slate-400 font-semibold">Descrição</span>
+              <input onInput="{{ onDesc }}" value="{{ form.desc }}" placeholder="{{ subDescPlaceholder }}" class="mt-1 w-full h-12 rounded-xl border-slate-200 text-[14px]" />
             </label>
             <div>
               <span class="text-[11px] uppercase tracking-[0.12em] text-slate-400 font-semibold">Valor mensal</span>
-              <input onInput="{{ onAmount }}" onBlur="{{ onAmountBlur }}" value="{{ amountDisplay }}" inputmode="decimal" autocomplete="off" placeholder="{{ amountPlaceholder }}" class="mt-1 w-full h-14 rounded-2xl border-slate-200 text-[24px] font-extrabold num text-right placeholder:text-slate-300 placeholder:font-semibold text-rose-600 [overflow-wrap:anywhere]" />
+              <input onInput="{{ onAmount }}" onBlur="{{ onAmountBlur }}" value="{{ amountDisplay }}" inputmode="decimal" autocomplete="off" placeholder="{{ amountPlaceholder }}" class="mt-1 w-full h-14 rounded-2xl border-slate-200 text-[24px] font-extrabold num text-right placeholder:text-slate-300 placeholder:font-semibold {{ subAmountClass }} [overflow-wrap:anywhere]" />
               <div class="mt-2 flex items-center gap-1.5">
                 <sc-for list="{{ calcOps }}" as="op" hint-placeholder-count="4">
                   <button onPointerDown="{{ keepFocus }}" onMouseDown="{{ keepFocus }}" onClick="{{ op.press }}" class="w-11 h-10 rounded-xl bg-slate-100 text-[16px] font-bold text-slate-600 active:bg-slate-200">{{ op.label }}</button>
@@ -3222,6 +3282,9 @@
                 <button onClick="{{ calcEq }}" class="w-11 h-10 rounded-xl bg-brand-600 text-white text-[16px] font-bold">=</button>
                 <button onPointerDown="{{ keepFocus }}" onMouseDown="{{ keepFocus }}" onClick="{{ calcClear }}" class="ml-auto h-10 px-3 rounded-xl bg-slate-100 text-[12px] font-semibold text-slate-500">Limpar</button>
               </div>
+              <sc-if value="{{ hasSubAvg }}" hint-placeholder-val="{{ false }}">
+                <button onClick="{{ useSubAvg }}" class="mt-2 w-full min-h-[40px] py-2 px-3 rounded-xl bg-emerald-50 text-[12px] font-semibold text-emerald-700">{{ subAvgLabel }}</button>
+              </sc-if>
             </div>
             <div class="grid grid-cols-2 gap-3">
               <label class="block">
@@ -3233,7 +3296,7 @@
                 </select>
               </label>
               <label class="block">
-                <span class="text-[11px] uppercase tracking-[0.12em] text-slate-400 font-semibold">Dia da cobrança</span>
+                <span class="text-[11px] uppercase tracking-[0.12em] text-slate-400 font-semibold">{{ subDayLabel }}</span>
                 <select onChange="{{ onSubDay }}" value="{{ form.day }}" class="mt-1 w-full h-12 rounded-xl border-slate-200 text-[13.5px]">
                   <sc-for list="{{ subDayOptions }}" as="d" hint-placeholder-count="4">
                     <option value="{{ d.value }}">{{ d.label }}</option>
@@ -3241,6 +3304,7 @@
                 </select>
               </label>
             </div>
+            <sc-if value="{{ subIsExpense }}" hint-placeholder-val="{{ true }}">
             <div>
               <span class="text-[11px] uppercase tracking-[0.12em] text-slate-400 font-semibold">Pagar com</span>
               <div class="mt-1 grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-2xl">
@@ -3248,6 +3312,7 @@
                 <button onClick="{{ setPayCard }}" class="{{ payCardClass }}"><i class="fa-regular fa-credit-card text-[11px] mr-1.5"></i>Cartão</button>
               </div>
             </div>
+            </sc-if>
             <sc-if value="{{ subUsesAccount }}" hint-placeholder-val="{{ true }}">
               <label class="block">
                 <span class="text-[11px] uppercase tracking-[0.12em] text-slate-400 font-semibold">Conta</span>
@@ -3256,6 +3321,13 @@
                     <option value="{{ a.id }}">{{ a.name }}</option>
                   </sc-for>
                 </select>
+              </label>
+              <label class="flex items-start gap-2.5 rounded-xl bg-amber-50 p-3">
+                <input onChange="{{ onEstimated }}" checked="{{ formEstimated }}" type="checkbox" class="mt-0.5 w-5 h-5 rounded-md border-slate-300 text-brand-600 shrink-0" />
+                <span class="min-w-0">
+                  <span class="block text-[13px] font-semibold text-slate-700">Valor estimado (confirmar todo mês)</span>
+                  <span class="block text-[11.5px] text-slate-500 leading-snug">Para aluguel, luz, condomínio, salário. Entra no Fluxo diário como Previsto e só muda o saldo quando você confirmar o valor e a data reais. Desmarcado, o app lança sozinho no dia.</span>
+                </span>
               </label>
             </sc-if>
             <sc-if value="{{ subUsesCard }}" hint-placeholder-val="{{ false }}">
@@ -3276,7 +3348,7 @@
                 </sc-for>
               </select>
             </label>
-            <button onClick="{{ saveSub }}" class="h-12 rounded-2xl bg-brand-600 text-white text-[14px] font-bold">Salvar assinatura</button>
+            <button onClick="{{ saveSub }}" class="h-12 rounded-2xl bg-brand-600 text-white text-[14px] font-bold">Salvar</button>
           </div>
         </sc-if>
 
@@ -3649,9 +3721,9 @@ class Component extends DCLogic {
       for (const a of list) {
         if (!a.end) continue;
         const next = this.addMonths(a.end, 1);
-        const b = list.find(x => x !== a && x.start === next && norm(x.desc) === norm(a.desc));
+        const b = list.find(x => x !== a && x.start === next && norm(x.desc) === norm(a.desc) && (x.type || 'expense') === (a.type || 'expense'));
         if (!b) continue;
-        a.versions = (a.versions || []).concat([{ from: b.start, desc: b.desc, amount: b.amount, categoryId: b.categoryId, day: b.day, pay: b.pay, accountId: b.accountId, cardId: b.cardId }], b.versions || []);
+        a.versions = (a.versions || []).concat([{ from: b.start, desc: b.desc, amount: b.amount, categoryId: b.categoryId, day: b.day, pay: b.pay, accountId: b.accountId, cardId: b.cardId, estimated: !!b.estimated }], b.versions || []);
         a.end = b.end || null;
         a.skip = (a.skip || []).concat(b.skip || []);
         txs = txs.map(t => t.subId === b.id ? Object.assign({}, t, { subId: a.id }) : t);
@@ -4138,7 +4210,7 @@ class Component extends DCLogic {
         if (!incAt(t.accountId, t.date)) return;
         const c = this.cat(t.categoryId);
         ev.push({
-          label: t.desc + (t.paid === false ? ' (pendente)' : ''), icon: c.icon, color: c.color,
+          label: t.desc + (t.paid === false ? ' (' + this.pendTag(t) + ')' : ''), icon: c.icon, color: c.color,
           delta: t.type === 'income' ? t.amount : -t.amount
         });
       });
@@ -4513,11 +4585,13 @@ class Component extends DCLogic {
     const [y, mo] = m.split('-').map(Number);
     const last = new Date(y, mo, 0).getDate();
     const date = m + '-' + String(Math.min(Number(sub.day) || 1, last)).padStart(2, '0');
-    const t = { id: this.uid(), subId: sub.id, subMonth: m, type: 'expense', desc: sub.desc, date: date, categoryId: sub.categoryId, amount: sub.amount, pay: sub.pay };
+    const t = { id: this.uid(), subId: sub.id, subMonth: m, type: base.type || 'expense', desc: sub.desc, date: date, categoryId: sub.categoryId, amount: sub.amount, pay: sub.pay };
     if (sub.pay === 'card') {
       t.cardId = sub.cardId; t.paid = false; t.invoiceMonth = this.invoiceMonthFor(date, this.card(sub.cardId));
     } else {
-      t.accountId = sub.accountId; t.autoPaid = true; t.paid = date <= this.todayStr();
+      t.accountId = sub.accountId;
+      // valor estimado: fica pendente ("previsto") até a confirmação do valor real
+      if (sub.estimated) { t.est = true; t.paid = false; } else { t.autoPaid = true; t.paid = date <= this.todayStr(); }
       const cur = this.accCur(sub.accountId);
       if (cur !== 'BRL') { const r = this.accRate(sub.accountId); t.fx = { cur: cur, amount: sub.amount, rate: r }; t.amount = Math.round(sub.amount * r * 100) / 100; }
     }
@@ -4543,28 +4617,66 @@ class Component extends DCLogic {
     });
     return changed ? tx : null;
   }
+  /* ---------- contas e receitas previstas ---------- */
+  isEst(t) { return !!t && !!t.est && t.pay === 'account' && t.paid === false; }
+  // lançamento de assinatura que edições e exclusões não podem apagar: fatura paga ou previsão já confirmada
+  subKeep(t) { return this.lockedTx(t) || (!!t.est && t.paid === true); }
+  pendTag(t) {
+    if (t.paid !== false) return '';
+    return !t.est ? 'pendente' : t.date < this.todayStr() ? 'atrasado' : 'previsto';
+  }
+  // média dos 3 últimos valores efetivados (mesma assinatura ou mesma descrição)
+  recentAvg(desc, type, subId) {
+    const k = this.norm(desc || '').trim(), today = this.todayStr();
+    const l = this.state.transactions.filter(t => t.type === type && t.amount > 0 && t.date <= today && (t.pay === 'card' || t.paid) && ((subId && t.subId === subId) || (k && this.norm(t.desc || '').trim() === k)))
+      .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)).slice(0, 3);
+    return l.length ? { n: l.length, avg: this.r2(l.reduce((a, t) => a + this.nativeAmt(t), 0) / l.length) } : null;
+  }
+  openConfirm(t) {
+    const v = this.nativeAmt(t);
+    this.setState({ modal: 'confirm', form: { id: t.id, type: t.type, pay: 'account', accountId: t.accountId, amount: v, amountText: this.fmtNum(v), date: this.todayStr() } });
+  }
+  saveConfirm() {
+    const f = this.state.form, v = f.calc ? this.evalExpr(f.calcText) : Number(f.amount);
+    if (!(v > 0)) return this.toast('Informe o valor real.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date || '')) return this.toast('Informe a data.');
+    if (f.date > this.todayStr()) return this.toast('A data não pode ser no futuro.');
+    const cur = this.accCur(f.accountId), rate = this.accRate(f.accountId);
+    this.up(st => ({
+      transactions: st.transactions.map(t => t.id === f.id ? Object.assign({}, t, {
+        paid: true, date: f.date, accountId: f.accountId,
+        amount: cur === 'BRL' ? v : Math.round(v * rate * 100) / 100,
+        fx: cur === 'BRL' ? null : { cur: cur, amount: v, rate: rate }
+      }) : t),
+      modal: null, form: {}
+    }));
+    this.toast(f.type === 'income' ? 'Recebimento confirmado.' : 'Pagamento confirmado.');
+  }
   syncSubs() { const tx = this.ensureSubs(); if (tx) this.up({ transactions: tx }); }
   openSub(base) {
     const s = this.state;
     const sub = base ? Object.assign({}, this.subAt(base, s.refMonth), { id: base.id, start: base.start }) : null;
-    const cats = s.categories.filter(c => c.type === 'expense');
+    const type = (base && base.type) || 'expense';
+    const cats = s.categories.filter(c => c.type === type);
     this.setState({
       modal: 'sub',
       form: sub
-        ? { id: sub.id, desc: sub.desc, amount: sub.amount, amountText: sub.amount ? this.fmtNum(sub.amount) : '', categoryId: sub.categoryId, day: String(sub.day), pay: sub.pay, accountId: sub.accountId || (s.accounts[0] && s.accounts[0].id), cardId: sub.cardId || (s.cards[0] && s.cards[0].id), start: sub.start, applyFrom: s.refMonth > sub.start ? s.refMonth : sub.start }
-        : { desc: '', amount: 0, amountText: '', categoryId: cats[0] ? cats[0].id : '', day: '1', pay: 'account', accountId: s.accounts[0] ? s.accounts[0].id : '', cardId: s.cards[0] ? s.cards[0].id : '', start: s.refMonth }
+        ? { type: type, estimated: !!sub.estimated, id: sub.id, desc: sub.desc, amount: sub.amount, amountText: sub.amount ? this.fmtNum(sub.amount) : '', categoryId: sub.categoryId, day: String(sub.day), pay: sub.pay, accountId: sub.accountId || (s.accounts[0] && s.accounts[0].id), cardId: sub.cardId || (s.cards[0] && s.cards[0].id), start: sub.start, applyFrom: s.refMonth > sub.start ? s.refMonth : sub.start }
+        : { type: type, estimated: false, desc: '', amount: 0, amountText: '', categoryId: cats[0] ? cats[0].id : '', day: '1', pay: 'account', accountId: s.accounts[0] ? s.accounts[0].id : '', cardId: s.cards[0] ? s.cards[0].id : '', start: s.refMonth }
     });
   }
   saveSub() {
     let f = this.state.form;
     if (f.calc) { const v = this.evalExpr(f.calcText); if (v === null) return this.toast('Termine a conta no campo de valor.'); f = Object.assign({}, f, { amount: v }); }
-    if (!f.desc) return this.toast('Dê um nome à assinatura.');
+    if (!f.desc) return this.toast('Dê um nome.');
     if (!f.amount) return this.toast('Informe o valor mensal.');
     const sub = {
       id: f.id || this.uid(), desc: f.desc, amount: f.amount, categoryId: f.categoryId,
       day: Number(f.day) || 1, pay: f.pay, accountId: f.pay === 'account' ? f.accountId : null,
       cardId: f.pay === 'card' ? f.cardId : null, start: f.start, end: null
     };
+    if (f.pay === 'account' && f.estimated) sub.estimated = true;
+    if (f.type === 'income') sub.type = 'income';
     const from = f.id ? (f.applyFrom || this.state.refMonth) : sub.start;
     // aviso: meses já cobrados que serão refeitos e ajustes feitos à mão que serão perdidos
     if (f.id && !f._subOk) {
@@ -4572,8 +4684,8 @@ class Component extends DCLogic {
       if (old) {
         const effFrom = from > old.start ? from : '0000-00', today = this.todayStr();
         const inRange = this.state.transactions.filter(t => t.subId === f.id && t.subMonth >= effFrom);
-        const kept = inRange.filter(t => this.lockedTx(t)).length;
-        const affected = inRange.filter(t => !this.lockedTx(t));
+        const kept = inRange.filter(t => this.subKeep(t)).length;
+        const affected = inRange.filter(t => !this.subKeep(t));
         const nat = t => t.fx ? t.fx.amount : t.amount;
         const adjusted = affected.filter(t => {
           const g = this.buildSubTx(old, t.subMonth);
@@ -4592,7 +4704,7 @@ class Component extends DCLogic {
               + ' → ' + this.dateBR(newDate(t.subMonth)) + ', ' + this.moneyC(sub.amount, cur)));
             if (adjusted.length > 5) lines.push('   … e mais ' + (adjusted.length - 5));
           }
-          if (kept) lines.push('• ' + kept + (kept === 1 ? ' lançamento em fatura paga não muda' : ' lançamentos em faturas pagas não mudam'));
+          if (kept) lines.push('• ' + kept + (kept === 1 ? ' lançamento já pago não muda' : ' lançamentos já pagos não mudam'));
           return this.ask('Editar "' + old.desc + '" a partir de ' + this.monthName(effFrom > '0000-00' ? effFrom : old.start, false) + '?\n\n' + lines.join('\n') + '\n\nSe quiser manter os ajustes, cancele e escolha um mês depois deles em "Aplicar a partir de".', () => this.setState(st => ({ form: Object.assign({}, st.form, { _subOk: true }) }), () => this.saveSub()), 'Salvar mesmo assim');
         }
       }
@@ -4600,34 +4712,34 @@ class Component extends DCLogic {
     this.setState(st => {
       if (!f.id) return { subs: st.subs.concat([sub]), modal: null, form: {} };
       const old = st.subs.find(x => x.id === f.id);
-      const fields = { desc: sub.desc, amount: sub.amount, categoryId: sub.categoryId, day: sub.day, pay: sub.pay, accountId: sub.accountId, cardId: sub.cardId };
+      const fields = { desc: sub.desc, amount: sub.amount, categoryId: sub.categoryId, day: sub.day, pay: sub.pay, accountId: sub.accountId, cardId: sub.cardId, estimated: !!sub.estimated };
       let subs, tx;
       if (old && from > old.start) {
         // mesma assinatura, nova versão a partir de "from" (meses anteriores ficam como estavam)
         const versions = (old.versions || []).filter(v => v.from < from).concat([Object.assign({ from: from }, fields)]);
         subs = st.subs.map(x => x.id === old.id ? Object.assign({}, x, { versions: versions }) : x);
-        tx = st.transactions.filter(t => !(t.subId === old.id && t.subMonth >= from) || this.lockedTx(t));
+        tx = st.transactions.filter(t => !(t.subId === old.id && t.subMonth >= from) || this.subKeep(t));
       } else {
         subs = st.subs.map(x => x.id === f.id ? Object.assign({}, x, fields, { versions: [], start: old ? old.start : sub.start, end: old ? old.end : null }) : x);
         // cobranças que já estão em fatura paga ficam como foram cobradas
-        tx = st.transactions.filter(t => !(t.subId === f.id) || this.lockedTx(t));
+        tx = st.transactions.filter(t => !(t.subId === f.id) || this.subKeep(t));
       }
       return { subs: subs, transactions: tx, modal: null, form: {} };
-    }, () => { this.up({ transactions: this.state.transactions }); this.syncSubs(); this.toast(f.id ? 'Alterado a partir de ' + this.monthName(from, false) + '.' : 'Assinatura lançada nos próximos meses.'); });
+    }, () => { this.up({ transactions: this.state.transactions }); this.syncSubs(); this.toast(f.id ? 'Alterado a partir de ' + this.monthName(from, false) + '.' : 'Lançada nos próximos meses.'); });
   }
   // resumo dos lançamentos de uma assinatura que saem (passados × futuros, e os que ficam por estar em fatura paga)
   subRemovalSummary(subId, fromYm) {
     const today = this.todayStr();
     const list = this.state.transactions.filter(t => t.subId === subId && (!fromYm || t.subMonth >= fromYm));
-    const kept = list.filter(t => this.lockedTx(t));
-    const gone = list.filter(t => !this.lockedTx(t));
+    const kept = list.filter(t => this.subKeep(t));
+    const gone = list.filter(t => !this.subKeep(t));
     const past = gone.filter(t => t.date <= today), fut = gone.filter(t => t.date > today);
     const sum = a => a.reduce((x, t) => x + t.amount, 0);
     const span = a => { const m = a.map(t => t.subMonth || t.date.slice(0, 7)).sort(); return m.length ? (m[0] === m[m.length - 1] ? this.monthName(m[0], false) : 'de ' + this.monthName(m[0], false) + ' a ' + this.monthName(m[m.length - 1], false)) : ''; };
     const lines = [];
     lines.push(past.length ? '• ' + past.length + (past.length === 1 ? ' mês já passado sai' : ' meses já passados saem') + ' do histórico: ' + this.money(sum(past)) + ' (' + span(past) + ')' : '• Nenhum mês passado muda');
     if (fut.length) lines.push('• ' + fut.length + (fut.length === 1 ? ' mês futuro sai' : ' meses futuros saem') + ' da previsão: ' + this.money(sum(fut)));
-    if (kept.length) lines.push('• ' + kept.length + (kept.length === 1 ? ' está em fatura paga e continua registrado' : ' estão em faturas pagas e continuam registrados'));
+    if (kept.length) lines.push('• ' + kept.length + (kept.length === 1 ? ' já foi pago e continua registrado' : ' já foram pagos e continuam registrados'));
     return lines.join('\n');
   }
   endSub(sub, fromYm) {
@@ -4636,7 +4748,7 @@ class Component extends DCLogic {
       if (end < sub.start) return this.delSub(sub, true);
       this.up(st => ({
         subs: st.subs.map(x => x.id === sub.id ? Object.assign({}, x, { end: end }) : x),
-        transactions: st.transactions.filter(t => !(t.subId === sub.id && t.subMonth >= fromYm) || this.lockedTx(t))
+        transactions: st.transactions.filter(t => !(t.subId === sub.id && t.subMonth >= fromYm) || this.subKeep(t))
       }));
       this.toast('Encerrada a partir de ' + this.monthName(fromYm, false) + '.');
     }, 'Encerrar');
@@ -4644,11 +4756,11 @@ class Component extends DCLogic {
   delSub(sub, silent) {
     const go = () => {
       // cobranças em faturas pagas continuam, como compras comuns
-      this.up(st => ({ subs: st.subs.filter(x => x.id !== sub.id), transactions: st.transactions.filter(t => t.subId !== sub.id || this.lockedTx(t)).map(t => {
+      this.up(st => ({ subs: st.subs.filter(x => x.id !== sub.id), transactions: st.transactions.filter(t => t.subId !== sub.id || this.subKeep(t)).map(t => {
         if (t.subId !== sub.id) return t;
         const o = Object.assign({}, t); delete o.subId; delete o.subMonth; return o;
       }) }));
-      this.toast('Assinatura excluída.');
+      this.toast('Excluída.');
     };
     if (silent) return go();
     this.ask('Excluir "' + sub.desc + '" e todos os lançamentos gerados por ela?\n\n' + this.subRemovalSummary(sub.id, null), go, 'Excluir');
@@ -5078,8 +5190,8 @@ class Component extends DCLogic {
         id: t.id, desc: t.desc, icon: c.icon, color: c.color, tint: this.tint(c.color),
         isRefund: isRefund,
         // Início e detalhe: texto "Estorno ·" na linha de baixo; fatura (aba Cartões): etiqueta, sem repetir no texto
-        meta: (isRefund ? 'Estorno · ' : '') + c.name + ' · ' + where + inst + (t.pay === 'card' ? ' · fatura ' + this.monthName(t.invoiceMonth, false) : (t.paid ? '' : ' · pendente')) + (t.fx ? ' · ≈ ' + this.money(Math.abs(t.amount)) : ''),
-        invMeta: c.name + ' · ' + where + inst + (t.pay === 'card' ? ' · fatura ' + this.monthName(t.invoiceMonth, false) : (t.paid ? '' : ' · pendente')) + (t.fx ? ' · ≈ ' + this.money(Math.abs(t.amount)) : ''),
+        meta: (isRefund ? 'Estorno · ' : '') + c.name + ' · ' + where + inst + (t.pay === 'card' ? ' · fatura ' + this.monthName(t.invoiceMonth, false) : (t.paid ? '' : ' · ' + this.pendTag(t))) + (t.fx ? ' · ≈ ' + this.money(Math.abs(t.amount)) : ''),
+        invMeta: c.name + ' · ' + where + inst + (t.pay === 'card' ? ' · fatura ' + this.monthName(t.invoiceMonth, false) : (t.paid ? '' : ' · ' + this.pendTag(t))) + (t.fx ? ' · ≈ ' + this.money(Math.abs(t.amount)) : ''),
         amountFmt: (t.type === 'income' || isRefund ? '+ ' : '- ') + absVal,
         amountClass: isRefund ? 'text-emerald-600' : t.type === 'income' ? 'text-brand-600' : 'text-rose-600',
         // aba Cartões (fatura): valores sem sinal; só o estorno leva "-" e a linha inteira fica verde
@@ -5309,6 +5421,12 @@ class Component extends DCLogic {
 
     const flow = (s.tab === 'flow' || s.modal === 'day') ? this.dailyFlow() : null;
     const today = this.todayStr();
+    const in7 = (() => { const d = new Date(); d.setDate(d.getDate() + 7); return this.localDate(d); })();
+    const toConfirm = s.tab === 'flow' ? s.transactions.filter(t => this.isEst(t) && t.date <= in7).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)) : [];
+    const cfTx = s.modal === 'confirm' ? s.transactions.find(t => t.id === f.id) : null;
+    const subAvg = s.modal === 'sub' && f.pay === 'account' ? this.recentAvg(f.desc, f.type || 'expense', f.id) : null;
+    // agrupa pela regra mais recente, para o item não trocar de grupo ao navegar entre os meses
+    const subGroup = b => b.type === 'income' ? 0 : this.subAt(b, '9999-12').estimated ? 1 : 2;
     const flowColor = (v, moved) => v < 0 ? '#e11d48' : (v > 0 && v < 300 && moved) ? '#ea580c' : v === 0 ? '#94a3b8' : '#16a34a';
     const flowRows = flow ? flow.rows.map(r => ({
       day: r.day, weekday: r.weekday,
@@ -5330,7 +5448,7 @@ class Component extends DCLogic {
     const dayRow = () => (s.modal === 'day' && f.day && flow) ? flow.rows.find(r => r.date === f.day) : null;
 
     const formCur = s.modal === 'account' ? (f.currency || 'BRL')
-      : ((s.modal === 'tx' || s.modal === 'sub') && f.pay === 'account' && f.accountId) ? this.accCur(f.accountId) : 'BRL';
+      : ((s.modal === 'tx' || s.modal === 'sub' || s.modal === 'confirm') && f.pay === 'account' && f.accountId) ? this.accCur(f.accountId) : 'BRL';
     const segOn = 'h-10 rounded-xl text-[13px] font-bold bg-white shadow-sm text-ink';
     const segOff = 'h-10 rounded-xl text-[13px] font-semibold text-slate-500';
 
@@ -5583,25 +5701,62 @@ class Component extends DCLogic {
       openNewExpenseCat: () => this.openCat('expense', null),
       openNewIncomeCat: () => this.openCat('income', null),
 
+      hasToConfirm: toConfirm.length > 0,
+      toConfirm: toConfirm.map(t => ({
+        desc: t.desc, when: (t.date < today ? 'Atrasado desde ' : t.date === today ? 'Vence hoje, ' : 'Previsto para ') + this.dateBR(t.date),
+        whenClass: t.date < today ? 'text-rose-600 font-semibold' : 'text-slate-500',
+        amountFmt: (t.type === 'income' ? '+ ' : '- ') + this.moneyC(this.nativeAmt(t), this.accCur(t.accountId)),
+        amountClass: t.type === 'income' ? 'text-brand-600' : 'text-rose-600',
+        confirm: () => this.openConfirm(t)
+      })),
+      isConfirmModal: s.modal === 'confirm',
+      cfDesc: cfTx ? cfTx.desc : '',
+      cfInfo: cfTx ? 'Previsto: ' + this.moneyC(this.nativeAmt(cfTx), this.accCur(cfTx.accountId)) + ' em ' + this.dateFull(cfTx.date) : '',
+      cfDateLabel: f.type === 'income' ? 'Data em que entrou' : 'Data em que pagou',
+      cfButton: f.type === 'income' ? 'Confirmar recebimento' : 'Confirmar pagamento',
+      cfAccounts: cfTx ? s.accounts.filter(a => !a.closed && (a.currency || 'BRL') === this.accCur(cfTx.accountId)).map(a => ({ id: a.id, name: this.accName(a) })) : [],
+      saveConfirm: () => this.saveConfirm(),
+      subIsNew: s.modal === 'sub' && !f.id,
+      subIsExpense: f.type !== 'income',
+      subExpenseClass: f.type !== 'income' ? segOn : segOff,
+      subIncomeClass: f.type === 'income' ? segOn : segOff,
+      setSubExpense: () => this.setForm({ type: 'expense', categoryId: (s.categories.find(c => c.type === 'expense') || {}).id || '' }),
+      setSubIncome: () => this.setForm({ type: 'income', pay: 'account', estimated: true, categoryId: (s.categories.find(c => c.type === 'income') || {}).id || '' }),
+      subDescPlaceholder: f.type === 'income' ? 'Ex.: Salário' : 'Ex.: YouTube Premium, Aluguel',
+      subAmountClass: f.type === 'income' ? 'text-brand-600' : 'text-rose-600',
+      subDayLabel: f.type === 'income' ? 'Dia que entra' : 'Dia da cobrança',
+      onEstimated: e => this.setForm({ estimated: e.target.checked }),
+      formEstimated: !!f.estimated,
+      hasSubAvg: !!subAvg,
+      subAvgLabel: subAvg ? (subAvg.n > 1 ? 'Média dos últimos ' + subAvg.n + ': ' : 'Último valor: ') + this.moneyC(subAvg.avg, this.accCur(f.accountId)) + ' · tocar para usar' : '',
+      useSubAvg: () => { if (subAvg) this.setForm({ calc: false, calcText: '', amount: subAvg.avg, amountText: this.fmtNum(subAvg.avg) }); },
       subsView: (s.subs || []).slice().sort((a, b) => {
+        const ga = subGroup(a), gb = subGroup(b);
+        if (ga !== gb) return ga - gb;
         const aa = !a.end || a.end >= s.refMonth, ba = !b.end || b.end >= s.refMonth;
         if (aa !== ba) return aa ? -1 : 1;
         return (Number(this.subAt(b, s.refMonth).amount) || 0) - (Number(this.subAt(a, s.refMonth).amount) || 0);
-      }).map(base => {
+      }).map((base, i, arr) => {
         const sub = Object.assign({}, this.subAt(base, s.refMonth), { id: base.id, start: base.start, end: base.end });
+        const g = subGroup(base);
         const changes = (base.versions || []).length;
         const c = this.cat(sub.categoryId);
         const where = sub.pay === 'card' ? (this.card(sub.cardId) ? this.card(sub.cardId).name : 'Cartão') : this.accName(sub.accountId);
         const active = !sub.end || sub.end >= s.refMonth;
         const thisMonth = s.transactions.find(t => t.subId === sub.id && t.subMonth === s.refMonth);
         return {
+          showGroup: i === 0 || subGroup(arr[i - 1]) !== g,
+          groupLabel: ['Receitas previstas', 'Contas previstas', 'Assinaturas e débitos automáticos'][g],
+          canConfirm: this.isEst(thisMonth),
+          confirmLabel: base.type === 'income' ? 'Confirmar recebimento' : 'Confirmar pagamento',
+          confirm: () => this.openConfirm(thisMonth),
           desc: sub.desc, icon: c.icon, color: c.color, tint: this.tint(c.color),
           amountFmt: this.money(sub.amount),
           meta: c.name + ' · ' + where + ' · dia ' + sub.day,
           periodLabel: (sub.end ? 'de ' + this.monthName(sub.start, false) + ' até ' + this.monthName(sub.end, false) : 'desde ' + this.monthName(sub.start, false)) + (changes ? ' · ' + changes + (changes === 1 ? ' alteração' : ' alterações') : ''),
           statusClass: active ? 'text-brand-600 bg-brand-50' : 'text-slate-400 bg-slate-100',
           statusLabel: active ? 'ativa' : 'encerrada',
-          monthLabel: thisMonth ? 'Neste mês: ' + this.money(thisMonth.amount) + (thisMonth.amount !== sub.amount ? ' (ajustado)' : '') : 'Sem cobrança neste mês',
+          monthLabel: thisMonth ? 'Neste mês: ' + this.money(thisMonth.amount) + (thisMonth.est ? ' (' + (thisMonth.paid ? 'confirmado' : this.pendTag(thisMonth)) + ')' : thisMonth.amount !== sub.amount ? ' (ajustado)' : '') : s.refMonth < sub.start ? 'Começa em ' + this.monthName(sub.start, false) : base.type === 'income' ? 'Sem previsão neste mês' : 'Sem cobrança neste mês',
           editMonth: () => { if (thisMonth) this.editTx(thisMonth); else this.toast('Sem lançamento neste mês.'); },
           edit: () => this.openSub(base),
           end: () => this.endSub(base, s.refMonth),
@@ -5610,8 +5765,9 @@ class Component extends DCLogic {
       }),
       hasSubs: (s.subs || []).length > 0, noSubs: (s.subs || []).length === 0,
       subsMonthLabel: this.monthName(s.refMonth, false),
-      subsTotalFmt: this.money(s.transactions.reduce((a, t) => a + (t.subId && t.subMonth === s.refMonth ? t.amount : 0), 0)),
-      subsCountLabel: (n => n + (n === 1 ? ' assinatura ativa' : ' assinaturas ativas'))(s.transactions.filter(t => t.subId && t.subMonth === s.refMonth).length),
+      subsTotalFmt: this.money(s.transactions.reduce((a, t) => a + (t.subId && t.subMonth === s.refMonth && t.type === 'expense' ? t.amount : 0), 0)),
+      subsIncomeLabel: (v => v > 0 ? 'Receitas: ' + this.money(v) : '')(s.transactions.reduce((a, t) => a + (t.subId && t.subMonth === s.refMonth && t.type === 'income' ? t.amount : 0), 0)),
+      subsCountLabel: (n => n + (n === 1 ? ' despesa no mês' : ' despesas no mês'))(s.transactions.filter(t => t.subId && t.subMonth === s.refMonth && t.type === 'expense').length),
       subStartLabel: f.id ? 'Aplicar a partir de' : 'Começa em',
       subStartValue: f.id ? f.applyFrom : f.start,
       openNewSub: () => this.openSub(null),
@@ -5782,7 +5938,8 @@ class Component extends DCLogic {
         : s.modal === 'search' ? 'Buscar lançamentos'
         : s.modal === 'statement' ? 'Extrato · ' + this.accName(f.accountId)
         : s.modal === 'tx' && f.locked ? 'Compra em fatura paga'
-        : s.modal === 'sub' ? (f.id ? 'Editar assinatura' : 'Nova assinatura')
+        : s.modal === 'sub' ? (f.id ? 'Editar' : 'Nova assinatura ou conta fixa')
+        : s.modal === 'confirm' ? (f.type === 'income' ? 'Confirmar recebimento' : 'Confirmar pagamento')
         : s.modal === 'tx' ? (f.id ? 'Editar lançamento' : (f.type === 'income' ? 'Nova receita' : f.type === 'transfer' ? 'Nova transferência' : 'Nova despesa'))
         : s.modal === 'account' ? (f.id ? (f.isCof ? 'Editar cofrinho' : 'Editar conta') : 'Nova conta')
         : s.modal === 'yield' ? 'Atualizar rendimento · ' + ((this.account(f.accountId) || {}).name || '')
