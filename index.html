@@ -2057,12 +2057,6 @@
           <div class="rounded-2xl bg-brand-900 text-white p-5">
             <div class="flex items-center gap-2 text-[11px] uppercase tracking-[0.14em] text-brand-300 font-semibold"><i class="fa-solid fa-wallet"></i>Saldo atual das contas</div>
             <div class="mt-3 text-[30px] leading-none font-extrabold num [overflow-wrap:anywhere]">{{ totalBalance }}</div>
-            <sc-if value="{{ hasCofrinhos }}" hint-placeholder-val="{{ false }}">
-              <div class="mt-3 pt-3 border-t border-white/10 flex items-center justify-between gap-3">
-                <div class="flex items-center gap-2 text-[12px] text-white/70"><i class="fa-solid fa-piggy-bank text-[11px] text-brand-300"></i>Guardado em cofrinhos</div>
-                <div class="text-[15px] font-bold num [overflow-wrap:anywhere] text-right">{{ cofTotalFmt }}</div>
-              </div>
-            </sc-if>
           </div>
           <div class="rounded-2xl bg-white p-5 border border-black/5">
             <div class="flex items-center gap-2 text-[11px] uppercase tracking-[0.14em] text-slate-400 font-semibold"><i class="fa-solid fa-arrow-right-arrow-left"></i>Balanço do mês</div>
@@ -2275,7 +2269,7 @@
                   </div>
                   <div class="ml-auto flex gap-1">
                     <button onClick="{{ a.edit }}" class="w-10 h-10 rounded-xl grid place-items-center text-slate-400 active:bg-slate-100"><i class="fa-solid fa-pen text-xs"></i></button>
-                    <button onClick="{{ a.del }}" class="w-10 h-10 rounded-xl grid place-items-center text-slate-300 active:text-rose-500 active:bg-rose-50"><i class="fa-solid fa-trash text-xs"></i></button>
+                    <button onClick="{{ a.close }}" title="Encerrar cofrinho" class="w-10 h-10 rounded-xl grid place-items-center text-slate-400 active:bg-slate-100"><i class="fa-solid fa-box-archive text-xs"></i></button>
                   </div>
                 </div>
                 <div class="mt-4 text-[24px] font-extrabold num {{ a.balanceClass }} [overflow-wrap:anywhere]">{{ a.balanceFmt }}</div>
@@ -2287,6 +2281,30 @@
               </div>
             </sc-for>
           </div>
+        </sc-if>
+        <sc-if value="{{ hasClosedCofs }}" hint-placeholder-val="{{ false }}">
+          <button onClick="{{ toggleClosedCofs }}" class="mt-5 w-full h-11 rounded-xl bg-white border border-black/5 text-[12.5px] font-semibold text-slate-500 flex items-center justify-center gap-2 active:bg-slate-50"><i class="fa-solid fa-box-archive text-[11px]"></i>{{ closedCofsLabel }}<i class="fa-solid {{ closedCofsChevron }} text-[10px]"></i></button>
+          <sc-if value="{{ showClosedCofs }}" hint-placeholder-val="{{ false }}">
+            <div class="mt-3 grid gap-3 sm:grid-cols-2">
+              <sc-for list="{{ closedCofsView }}" as="a" hint-placeholder-count="1">
+                <div class="rounded-2xl bg-slate-50 border border-black/5 p-4">
+                  <div class="flex items-start gap-3">
+                    <div class="w-9 h-9 rounded-xl grid place-items-center bg-white"><i class="fa-solid {{ a.icon }} text-slate-400"></i></div>
+                    <div class="min-w-0">
+                      <div class="text-[13.5px] font-bold text-slate-600 [overflow-wrap:anywhere]">{{ a.name }}</div>
+                      <div class="text-[11.5px] text-slate-400">{{ a.closedLine }}</div>
+                      <div class="text-[11.5px] text-slate-400">{{ a.yieldLine }}</div>
+                    </div>
+                  </div>
+                  <div class="mt-3 grid grid-cols-3 gap-2">
+                    <button onClick="{{ a.statement }}" class="h-10 rounded-xl bg-white text-[12px] font-semibold text-brand-600 active:bg-slate-100">Extrato</button>
+                    <button onClick="{{ a.reopen }}" class="h-10 rounded-xl bg-white text-[12px] font-semibold text-slate-600 active:bg-slate-100">Reabrir</button>
+                    <button onClick="{{ a.del }}" class="h-10 rounded-xl bg-white text-[12px] font-semibold text-rose-600 active:bg-rose-50">Excluir</button>
+                  </div>
+                </div>
+              </sc-for>
+            </div>
+          </sc-if>
         </sc-if>
       </sc-if>
 
@@ -4366,9 +4384,37 @@ class Component extends DCLogic {
     }));
   }
   delAccount(id) {
-    this.ask('Excluir esta conta? As transações ligadas a ela também serão removidas.', () => {
-      this.up(s => ({ accounts: s.accounts.filter(a => a.id !== id), transactions: s.transactions.filter(t => t.accountId !== id), payments: s.payments.filter(p => p.accountId !== id) }));
-    }, 'Excluir');
+    const s = this.state, acc = this.account(id);
+    const go = () => this.up(st => ({ accounts: st.accounts.filter(a => a.id !== id), transactions: st.transactions.filter(t => t.accountId !== id), payments: st.payments.filter(p => p.accountId !== id) }));
+    // o que muda nas OUTRAS contas: transferências que saem desta conta somem; as que chegam nela ficam
+    const others = s.accounts.filter(a => a.id !== id).map(a => a.id);
+    const lines = this.historyImpact({
+      tx: s.transactions.filter(t => t.accountId !== id),
+      acc: s.accounts.filter(a => a.id !== id),
+      pay: s.payments.filter(p => p.accountId !== id)
+    }, { accounts: others });
+    const dangling = s.transactions.filter(t => t.type === 'transfer' && t.toAccountId === id).length;
+    const n = s.transactions.filter(t => t.accountId === id).length;
+    let msg = 'Excluir "' + this.accName(acc) + '"? ' + n + (n === 1 ? ' lançamento dela será apagado.' : ' lançamentos dela serão apagados.');
+    if (lines.length || dangling) {
+      msg += '\n\nIsto muda outras contas:\n' + lines.join('\n')
+        + (dangling ? (lines.length ? '\n' : '') + '• ' + dangling + (dangling === 1 ? ' transferência para esta conta continua' : ' transferências para esta conta continuam') + ' nas outras contas, sem destino' : '')
+        + (this.isCof(acc) ? '\n\nPara guardar o histórico, prefira Encerrar o cofrinho (com saldo zerado).' : '\n\nSe a conta só não é mais usada, prefira deixá-la com saldo zerado em vez de excluir.');
+      return this.ask(msg, go, 'Excluir mesmo assim');
+    }
+    this.ask(msg, go, 'Excluir');
+  }
+  cofIncomeTotal(id) {
+    const c = this.yieldCategory();
+    return this.r2(this.state.transactions.filter(t => t.accountId === id && t.type === 'income' && c && t.categoryId === c.id).reduce((x, t) => x + t.amount, 0));
+  }
+  closeCof(a) {
+    const bal = this.accountBalance(a.id);
+    if (Math.abs(bal) >= 0.005) return this.ask('"' + a.name + '" ainda tem ' + this.money(bal) + ' no app.\n\nPara encerrar, o saldo precisa estar zerado: lance o resgate (transferência para a conta + despesa do imposto) ou, se sobrou diferença de centavos, ajuste com Atualizar rendimento.', () => {}, 'Entendi');
+    this.ask('Encerrar "' + a.name + '"?\n\n• Sai da lista de cofrinhos e vai para "Cofrinhos encerrados"\n• Extrato, rendimentos e impostos continuam guardados\n• Dá para reabrir quando quiser', () => {
+      this.up(st => ({ accounts: st.accounts.map(x => x.id === a.id ? Object.assign({}, x, { closed: true, closedDate: this.todayStr() }) : x) }));
+      this.toast('Cofrinho encerrado.');
+    }, 'Encerrar');
   }
   saveCard() {
     let f = this.state.form;
@@ -5003,7 +5049,8 @@ class Component extends DCLogic {
     const totalIE = income + expense;
     const totalBalance = s.accounts.reduce((a, acc) => a + (acc.excludeFromTotal ? 0 : this.accountBalanceBRL(acc.id)), 0);
     const excludedAccs = s.accounts.filter(a => a.excludeFromTotal && !this.isCof(a));
-    const cofAccs = s.accounts.filter(a => this.isCof(a));
+    const cofAccs = s.accounts.filter(a => this.isCof(a) && !a.closed);
+    const closedCofs = s.accounts.filter(a => this.isCof(a) && a.closed);
     const cofTotal = cofAccs.reduce((x, a) => x + this.accountBalanceBRL(a.id), 0);
     const yieldInfo = s.modal === 'yield' ? this.yieldPlan(f) : {};
 
@@ -5429,10 +5476,24 @@ class Component extends DCLogic {
             : 'Rendimento lançado: ' + this.money(ref),
           txCountLabel: s.transactions.filter(t => t.accountId === a.id || t.toAccountId === a.id).length + ' lançamentos',
           updateYield: () => this.openYield(a),
+          close: () => this.closeCof(a),
           statement: () => this.setState({ modal: 'statement', form: { accountId: a.id, period: '30' } }),
           edit: () => this.openAccount(a), del: () => this.delAccount(a.id)
         };
       }),
+      hasClosedCofs: closedCofs.length > 0,
+      showClosedCofs: !!s.showClosedCofs,
+      toggleClosedCofs: () => this.setState({ showClosedCofs: !s.showClosedCofs }),
+      closedCofsLabel: 'Cofrinhos encerrados (' + closedCofs.length + ')',
+      closedCofsChevron: s.showClosedCofs ? 'fa-chevron-up' : 'fa-chevron-down',
+      closedCofsView: closedCofs.map(a => ({
+        name: a.name, icon: a.icon,
+        closedLine: 'Encerrado' + (a.closedDate ? ' em ' + this.dateFull(a.closedDate) : ''),
+        yieldLine: 'Rendeu ' + this.money(this.cofIncomeTotal(a.id)) + ' no total',
+        statement: () => this.setState({ modal: 'statement', form: { accountId: a.id, period: 'custom', from: a.initialDate || '2000-01-01', to: a.closedDate || this.todayStr() } }),
+        reopen: () => this.ask('Reabrir "' + a.name + '"? Ele volta para a lista de cofrinhos.', () => this.up(st => ({ accounts: st.accounts.map(x => { if (x.id !== a.id) return x; const o = Object.assign({}, x); delete o.closed; delete o.closedDate; return o; }) })), 'Reabrir'),
+        del: () => this.delAccount(a.id)
+      })),
       openNewAccount: () => this.openAccount(null),
       openNewCard: () => this.openCard(null),
       cardsView: s.cards.map(c => {
@@ -5805,7 +5866,7 @@ class Component extends DCLogic {
       formUsesAccount: s.modal === 'tx' && f.pay === 'account' && f.type !== 'transfer',
       formUsesCard: s.modal === 'tx' && f.pay === 'card' && f.type === 'expense',
       formCats: s.categories.filter(c => c.type === (f.type || 'expense')),
-      accountOptions: s.accounts.filter(a => s.modal !== 'pay' || (a.currency || 'BRL') === 'BRL').map(a => ({ id: a.id, name: this.accName(a) })), cardOptions: s.cards.filter(c => !c.inactive || c.id === f.cardId),
+      accountOptions: s.accounts.filter(a => (!a.closed || a.id === f.accountId || a.id === f.toAccountId) && (s.modal !== 'pay' || (a.currency || 'BRL') === 'BRL')).map(a => ({ id: a.id, name: this.accName(a) })), cardOptions: s.cards.filter(c => !c.inactive || c.id === f.cardId),
       toggleCardInactive: () => this.setForm({ inactive: !f.inactive }),
       cardActiveLabel: f.inactive ? 'Cartão desativado' : 'Cartão ativo',
       cardActiveHint: f.inactive ? 'Não aparece nos lançamentos. Histórico e faturas continuam aqui.' : 'Disponível para novos lançamentos.',
